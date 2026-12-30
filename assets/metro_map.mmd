@@ -28,6 +28,10 @@
 
 %%metro section_x_gap: 80
 
+%%metro section_y_gap: 120
+
+%%metro row_align: top
+
 
 %%metro off_track: samplesheet, ref
 
@@ -37,13 +41,13 @@
 
 %%metro grid: sr_ecc | 3,0
 
-%%metro grid: lr_prep | 0,1
+%%metro grid: lr_prep | 1,1
 
-%%metro grid: lr_ecc | 1,1
+%%metro grid: lr_ecc | 2,1
 
-%%metro grid: gdna_lr | 2,1
+%%metro grid: gdna_lr | 3,1
 
-%%metro grid: reporting | 3,1
+%%metro grid: reporting | 4,1
 
 graph LR
 
@@ -98,8 +102,6 @@ graph LR
     end
 
     subgraph lr_prep [Long-read preprocessing]
-
-        %%metro entry: top | lr_ecc,lr_gdna
 
         nanoplot[NanoPlot]
 
@@ -299,3 +301,5 @@ graph LR
     cnvpytor -->|lr_gdna| multiqc
 
     clair3 -->|lr_gdna| multiqc
+
+%%metro edits: {"version":1,"nf_metro_version":"3.3.0","edits":[{"op":"move_section","section":"sr_prep","before":[259.25,70.0],"after":[259.25,160.0]}]}
