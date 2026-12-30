@@ -25,9 +25,16 @@ process CLAIR3 {
 
     script:
     def model = ""
+    def args = task.ext.args ?: ''
+    // clair3 (>=2.0) only accepts ont / hifi / ilmn
+    def clair_platform = platform in ['pacbio', 'pacbio_hifi', 'hifi'] ? 'hifi' : (platform ?: 'ont')
+    def effective_model = packaged_model
+    if (!user_model && clair_platform == 'hifi' && packaged_model == 'r941_prom_sup_g5014') {
+        effective_model = 'hifi'
+    }
     if (!user_model) {
         if (workflow.containerEngine in ['singularity', 'apptainer', 'docker', 'podman']) {
-            model = "/usr/local/bin/models/${packaged_model}"
+            model = "/usr/local/bin/models/${effective_model}"
         } else {
             error "Clair3 packaged models are only available in Docker/Singularity/Podman containers. Please use one of these profiles or provide a user_model instead."
         }
@@ -38,9 +45,6 @@ process CLAIR3 {
     if (packaged_model && user_model) {
         error("Two models specified ${user_model} and ${packaged_model}, specify one of them.")
     }
-    def args = task.ext.args ?: ''
-    // clair3 (>=2.0) only accepts ont / hifi / ilmn
-    def clair_platform = platform in ['pacbio', 'pacbio_hifi', 'hifi'] ? 'hifi' : (platform ?: 'ont')
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     run_clair3.sh \\
@@ -50,6 +54,7 @@ process CLAIR3 {
         --output=. \\
         --platform=${clair_platform} \\
         --model_path=${model} \\
+        --include_all_ctgs \\
         ${args}
 
     # Rename to add prefix
