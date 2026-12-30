@@ -16,7 +16,25 @@
 
 %%metro line: lr_gdna | Long-read gDNA (WGS) | #8e44ad
 
-%%metro legend: br
+%%metro legend: tr
+
+%%metro compact_offsets: true
+
+%%metro section_x_gap: 70
+
+%%metro grid: lr_prep | 1,0
+
+%%metro grid: lr_ecc | 2,0
+
+%%metro grid: input | 0,2
+
+%%metro grid: sr_prep | 1,1
+
+%%metro grid: sr_ecc | 2,1
+
+%%metro grid: reporting | 3,2
+
+%%metro grid: gdna_lr | 3,0
 
 %%metro off_track: samplesheet, ref
 
@@ -72,7 +90,7 @@ graph LR
 
     end
 
-    subgraph lr_prep [Long-read preprocessing & gDNA variants]
+    subgraph lr_prep [Long-read preprocessing]
 
         nanoplot[NanoPlot]
 
@@ -86,18 +104,6 @@ graph LR
 
         _lr_ready[hidden]
 
-        minimap2_lr[Minimap2]
-
-        samtools_lr[SAMtools]
-
-        mosdepth_lr[Mosdepth]
-
-        sniffles[Sniffles]
-
-        cnvpytor[CNVpytor]
-
-        clair3[Clair3]
-
         nanoplot -->|lr_ecc,lr_gdna| pbccs
 
         pbccs -->|lr_ecc,lr_gdna| lima
@@ -110,17 +116,6 @@ graph LR
 
         chopper -->|lr_ecc,lr_gdna| _lr_ready
 
-        _lr_ready -->|lr_gdna| minimap2_lr
-
-        minimap2_lr -->|lr_gdna| samtools_lr
-
-        samtools_lr -->|lr_gdna| mosdepth_lr
-
-        mosdepth_lr -->|lr_gdna| sniffles
-
-        mosdepth_lr -->|lr_gdna| cnvpytor
-
-        mosdepth_lr -->|lr_gdna| clair3
 
     end
 
@@ -148,6 +143,34 @@ graph LR
 
     end
 
+    subgraph gdna_lr [Long-read gDNA variants]
+
+        %%metro number: 6
+
+        minimap2_lr[Minimap2]
+
+        samtools_lr[SAMtools]
+
+        mosdepth_lr[Mosdepth]
+
+        sniffles[Sniffles]
+
+        cnvpytor[CNVpytor]
+
+        clair3[Clair3]
+
+        minimap2_lr -->|lr_gdna| samtools_lr
+
+        samtools_lr -->|lr_gdna| mosdepth_lr
+
+        mosdepth_lr -->|lr_gdna| sniffles
+
+        mosdepth_lr -->|lr_gdna| cnvpytor
+
+        mosdepth_lr -->|lr_gdna| clair3
+
+    end
+
     subgraph lr_ecc [Long-read eccDNA]
 
         %%metro number: 5
@@ -171,6 +194,8 @@ graph LR
     end
 
     subgraph reporting [Reporting]
+
+        %%metro number: 7
 
         multiqc[MultiQC]
 
@@ -205,6 +230,8 @@ graph LR
     picard -->|sr_ecc| ecc_finder_sr
 
     %% long-read eccDNA
+
+    _lr_ready -->|lr_gdna| minimap2_lr
 
     _lr_ready -->|lr_ecc| cresil
 
