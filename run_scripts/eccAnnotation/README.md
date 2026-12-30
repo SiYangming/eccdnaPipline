@@ -34,7 +34,7 @@ bash scripts/00_check_env.sh
 cd ~/PlanteccDNADB/eccdnaPipline/run_scripts/eccAnnotation
 bash scripts/run_pipeline.sh check
 bash scripts/run_pipeline.sh prepare   # 11 旧注释提取 -> 02 缺失位点 BED
-bash scripts/run_pipeline.sh full      # check -> prepare -> refs -> HOMER/repeat/GTF -> 06 -> 12
+bash scripts/run_pipeline.sh full      # check -> prepare -> refs -> HOMER/repeat/GTF -> 06 -> 12 -> raw63(13-15)
 ```
 
 常用环境变量：`ECC_DATA_ROOT`（默认 `~/PlanteccDNADB/eccAnnotation`）、`ECC_ENV_DIR`、`ECC_OLD_OUT`（默认 `~/_archive/eccAnnotation_old_20261224/out`）、`JOBS`、`SORT_THREADS`。
@@ -43,5 +43,5 @@ bash scripts/run_pipeline.sh full      # check -> prepare -> refs -> HOMER/repea
 
 - 只注释合并表；多段事件按 `eccDNA_all_engines_multiseg_segments.tsv.gz` 一行一个片段，保留 `segment_uid/event_uid/related_segment_uids/event_type` 等原列。
 - 旧注释来自归档 `out/{genome_key}_annotated.tsv.gz`，按坐标 `(chrom,start,end)` 复用（精确链向优先）。
-- 缺失位点才运行 HOMER / RepeatMasker / GTF feature+biotype；最终每行附加 75 列注释（8 HOMER + 3 repeat + 62 GTF + `anno_status` + `annotation_source`）。
+- 缺失位点才运行 HOMER / RepeatMasker / GTF feature+biotype；最终每行附加 75 列基础注释（8 HOMER + 3 repeat + 62 GTF + `anno_status` + `annotation_source`）；2026-12-27 起 `full` 模式再追加 8 列原始 raw63 GTF HOMER 注释（`raw63_*`，共 83 注释列，7 个 `*.63.gtf` 物种有值，organelle/其他物种留空；旧表备份 `out/_archive_pre_raw63_20261227/`）。
 - 旧 6 引擎逐位点脚本保留在 `legacy/`，不再作为主流程入口。

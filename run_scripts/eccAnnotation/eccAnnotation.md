@@ -897,3 +897,35 @@ Rscript 12_plot_te_class_atac.R
 - 缺失补注释规模（`work/beds` 唯一位点）：Oryza 2,950,381、Triticum 1,269,417（含多段 293）、Arabidopsis 219,928、Lycium 60,455、Solanum 58,694、Amaranthus hap1 10,012、Amaranthus hap2 10,851、Beta 10,391、Nicotiana 7,434、Artemisia 4,574、Helianthus 3,775、Tragopogon hap1 3,140/hap2 3,183、Alopecurus 1,929、Cynodon 1,438、Daucus 822、Cryptomeria 423；全部 `06` 合并 `n_annotated == n_rows`、`n_pending=0`（`out/new_annotation_stats.tsv`）。
 - 抽查旧复用：Alopecurus `Chr6:40109500-40117989(-)` 旧表 `Intergenic / ALOMY6G42626 / repeat_hit=NA / GTF_feature_main=intergenic / anno_status=annotated`，新表对应行同值且 `annotation_source=reused_old`。
 - 新增/修改脚本已同步回本地镜像 `02 萃取/eccAnnotation/scripts/`，统计小表与日志下载到 `02 萃取/eccAnnotation/work/merged_annotation_20261224/`（`annotation_summary.tsv`、`target_stats.tsv`、`old_annotation_reuse_stats.tsv`、`new_annotation_stats.tsv`、`chrom_check_report.tsv`、`repeat_class_*_summary.tsv`、`logs/`）。
+
+## 二十一、2026-12-27：原始 raw63 GTF 注释层接入批量流程 + S3 repeat_class 统计与图件
+
+### 21.1 为什么此前原始 raw63 GTF 没有独立进入批量注释
+
+- `config/reference_map.tsv` 中 7 个以原始 Ensembl 63 GTF（`*.63.gtf.gz`）为主注释的物种：`Arabidopsis_thaliana`、`Beta_vulgaris`、`Daucus_carota`、`Helianthus_annuus`、`Oryza_sativa`、`Solanum_lycopersicum`、`Triticum_aestivum`。
+- §17 起 `03_prepare_refs.py` 生成的 `work/homer_refs_raw63/{genome_key}/genes.gtf` 实际是 **主注释 + extra 层的转录本级 exon-only 合并 GTF**（由 `merge_gene_annos.py` 只保留 exon/noncoding_exon/pseudogenic_exon），不是原始 raw63 全 feature GTF；原始 raw63 GTF 只被当作主注释源合并进 GTF feature/biotype 统计（`10_gtf_feature_annotate.py`）和合并 HOMER（`04_run_homer.sh`），**没有独立 HOMER 注释列**，原始 GTF 中的 gene/transcript/exon/CDS/UTR/intron 关系在 HOMER 层只以合并 exon 体现。
+- 本次新增独立 raw63 原始 GTF 层（不覆盖、不删除已有 75 列注释结果），将原始 `*.63.gtf.gz` 全部 feature 直接用于 HOMER，并保留 8 个 `raw63_*` 列。
+
+### 21.2 流水线改动（已写入脚本，后续 `full` 自动执行）
+
+- 新增脚本（本地与 cmnode 代码目录已同步）：
+  - `13_prepare_raw63.py`：自动识别 `gene_anno` 为 `*.63.gtf(.gz)` 且 `run_homer=1` 的 7 个 key；从合并输入（dedup + multiseg）收集核内坐标并排序为 `work/raw63_annotation/beds/{genome_key}.bed`（排除 `organelle_chroms`）；解压原始 raw63 GTF（保留全部 feature/属性）到 `work/raw63_annotation/refs/{genome_key}/genes.gtf`，并软链 prepared `genome.fa`；`Helianthus_annuus` 沿用 ±100 kb 子集策略（原始完整 83,177 个 transcript，子集 20,426 个 transcript，3,811 loci）。
+  - `14_run_raw63_homer.sh`：对 raw63 BED 分块并行运行 `annotatePeaks.pl -gtf <原始 raw63 GTF>`，输出 `work/raw63_annotation/homer/{genome_key}.txt`。
+  - `15_append_raw63_annotations.py`：按 `PeakID/uid` 把 HOMER 输出回连坐标并生成按坐标排序缓存 `work/raw63_annotation/cache/{genome_key}.raw63.tsv.gz`；流式读取最终注释表，在末尾追加 8 列 **`raw63_Annotation`、`raw63_Detailed Annotation`、`raw63_Distance to TSS`、`raw63_Nearest PromoterID`、`raw63_Gene Name`、`raw63_Gene Alias`、`raw63_Gene Description`、`raw63_Gene Type`**；原有列和值完全不改动；支持 `--input/--output/--summary-out` 同步更新 S3 注释表。
+  - `run_pipeline.sh`：新增 `raw63` 模式（13 → 14 → 15）；`full` 模式在 12 之后自动追加 13 → 14 → 15。
+- 原始 raw63 GTF 解析规模：`Arabidopsis_thaliana` 888,095 feature / 54,013 transcript；`Beta_vulgaris` 420,582 / 30,164；`Daucus_carota` 456,439 / 34,262；`Helianthus_annuus` 83,177 / 子集 20,426；`Oryza_sativa` 625,162 / 45,973；`Solanum_lycopersicum` 485,707 / 33,562；`Triticum_aestivum` 2,223,607 / 146,597。
+
+### 21.3 全量与 S3 结果及备份
+
+- **全量表**（cmnode `out/`）：`eccDNA_all_engines_dedup_annotated.tsv.gz` 25,262,232 行 × **102 列**（原 94 + 8 raw63）；`eccDNA_all_engines_multiseg_segments_annotated.tsv.gz` 2,536 行 × **107 列**（原 99 + 8 raw63）。前 94 列表头与追加前逐字节一致，所有原注释列/结果保留。
+- 全量 raw63 匹配（`work/raw63_annotation/raw63_annotation_summary.tsv`，dedup+multiseg 合计）：7 个 raw63 物种 `matched_raw63` = **23,407,889**；`blank_raw63`（仅 7 个物种的 organelle 行）= **833,376**（与 `annotation_summary.tsv` organelle 合计一致）；其余 10 个非 raw63 key `not_raw63` = 1,023,503。各物种匹配：`Arabidopsis_thaliana` 1,591,370、`Beta_vulgaris` 60,434、`Daucus_carota` 66,817、`Helianthus_annuus` 3,811、`Oryza_sativa` 18,664,576、`Solanum_lycopersicum` 885,175、`Triticum_aestivum` 2,135,706（另 organelle Ath 481,674 / Oryza 351,702 为空白）。
+- **S3 表**（cmnode `out_S3/eccDNA_all_engines_dedup_annotated_S3.tsv.gz`）：10,375,754 行 × **102 列**（原 94 + 8 raw63）；`matched_raw63` = **9,982,512**、`blank_raw63`（organelle）= **296,080**、`not_raw63` = 97,162（`work/raw63_annotation/raw63_annotation_summary_S3.tsv`）。
+- **旧结果备份（未删除）**：全量旧表在 `out/_archive_pre_raw63_20261227/`（含旧 dedup/multiseg 注释表与 `annotation_summary.tsv`，1.3 GB）；S3 旧表在 `out_S3/_archive_pre_raw63_20261227/`（305 MB）。
+- **本地同步**：新脚本在 `02 萃取/eccAnnotation/scripts/`（13/14/15/16 及 run_pipeline），报告/日志在 `02 萃取/eccAnnotation/work/raw63_annotation/`（`prepare_report.tsv`、`raw63_annotation_summary.tsv`、`raw63_annotation_summary_S3.tsv`、prepare/HOMER/append 日志）。
+
+### 21.4 S3 `repeat_class_taxonomy_summary.tsv` 与 `repeat_class_composition`
+
+- 全量 `repeat_class_taxonomy_summary.tsv` 此前仅有全量版本（`out/repeat_class_taxonomy_summary.tsv`，由全量补注释 peaks 的 RepeatMasker GFF `Note=` 交集生成），S3 统计目录（`out_S3/anno_stats/`、本地 `work/annotation_stats_S3/`）缺少该表，因此 S3 的 `04_plot_D_repeat_organelle.R` S15 无法画图。
+- 新增脚本 `16_s3_repeat_class_taxonomy.py`：从 S3 注释表逐行读取 `repeat_hit=1` 的 `repeat_classes`（RepeatMasker motif/name 列表），按各物种 `repeat_gff` 的 `Note=` 类/家族映射并聚合为 **`genome_key, te_class, n_overlaps, n_loci`**（与全量表同 schema）；对旧注释中未出现在当前 GFF 的 legacy 名称做归一 fallback（简单重复 motif → `Simple_repeat`；`ltr-*` → `LTR/other`；`rnd-*` → `Unknown`；其余按 canonical 全量 class 集合保留），Oryza 的 `repeat_classes` 本身已是 `LTR/other`、`DNA/MITE` 等 class/family，直接归入对应 class。
+- S3 统计表已生成：`out_S3/anno_stats/repeat_class_taxonomy_summary.tsv`（并同步本地 `02 萃取/eccAnnotation/work/annotation_stats_S3/repeat_class_taxonomy_summary.tsv`），共 128 行数据（7 个有 RepeatMasker 的物种，`Amaranthus_palmeri_hap1`、`Arabidopsis_thaliana`、`Beta_vulgaris`、`Cynodon_dactylon`、`Daucus_carota`、`Oryza_sativa`、`Solanum_lycopersicum`）。S3 口径下 `n_overlaps` 是 S3 locus 的 repeat motif/class 记录数（Oryza 为 locus-class 数），`n_loci` 为携带该 class 的 S3 唯一位点数；与全量表“补注释 peaks × GFF 片段 overlap”口径不同，仅用于 S3 单独成图，不与全量图做对比。
+- 在本地 S3 shadow（`/tmp/eccanno_s3_te_shadow2`，`annotation_stats -> work/annotation_stats_S3`）运行 `03 整合草稿/eccAnnotation/scripts/04_plot_D_repeat_organelle.R`，成功生成 `repeat_class_composition.{png,svg,pdf}`，已复制到 `03 整合草稿/eccAnnotation/figures_S3/`；S3 图件 png 由 30 张变为 **31 张**，与全量 31 组齐平。

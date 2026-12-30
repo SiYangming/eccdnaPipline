@@ -5,7 +5,7 @@
 #   bash scripts/run_pipeline.sh check
 #   bash scripts/run_pipeline.sh prepare|targets
 #   bash scripts/run_pipeline.sh refs [GenomeKey...]
-#   bash scripts/run_pipeline.sh homer|repeats|gtf|assembly [GenomeKey...]
+#   bash scripts/run_pipeline.sh homer|repeats|repeat-class|gtf|assembly|raw63 [GenomeKey...]
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -89,6 +89,15 @@ case "${MODE}" in
       "${PY}" "${HERE}/10_gtf_feature_annotate.py" --genome-key "${GTF_KEYS[@]}"
     fi
     ;;
+  raw63)
+    "${PY}" "${HERE}/13_prepare_raw63.py" "$@"
+    bash "${HERE}/14_run_raw63_homer.sh" "$@"
+    if [[ $# -gt 0 ]]; then
+      "${PY}" "${HERE}/15_append_raw63_annotations.py" --genome-key "$@"
+    else
+      "${PY}" "${HERE}/15_append_raw63_annotations.py"
+    fi
+    ;;
   assembly)
     "${PY}" "${HERE}/06_build_new_annotations.py" --genome-key "$@"
     "${PY}" "${HERE}/12_assemble_merged_annotated.py"
@@ -128,6 +137,9 @@ case "${MODE}" in
       "${PY}" "${HERE}/06_build_new_annotations.py" --genome-key "${ORDER[@]}"
     fi
     "${PY}" "${HERE}/12_assemble_merged_annotated.py"
+    "${PY}" "${HERE}/13_prepare_raw63.py"
+    bash "${HERE}/14_run_raw63_homer.sh"
+    "${PY}" "${HERE}/15_append_raw63_annotations.py"
     ;;
   *)
     echo "unknown mode: ${MODE}" >&2

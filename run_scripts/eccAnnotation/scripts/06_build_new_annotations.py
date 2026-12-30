@@ -186,11 +186,21 @@ def main() -> int:
             rows.append((gkey, st))
     out_summary = OUT / "new_annotation_stats.tsv"
     out_summary.parent.mkdir(parents=True, exist_ok=True)
+    existing = {}
+    if out_summary.exists():
+        with open(out_summary, newline="") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                existing[r["genome_key"]] = r
+    fieldnames = ["genome_key", "n_rows", "n_homer", "n_gtf", "n_repeat_hit", "n_annotated", "n_pending"]
+    for gkey, st in rows:
+        existing[gkey] = {k: str(v) for k, v in zip(fieldnames, [
+            gkey, st["n_rows"], st["n_homer"], st["n_gtf"], st["n_repeat_hit"], st["n_annotated"], st["n_pending"]
+        ])}
     with open(out_summary, "w", newline="") as fh:
-        w = csv.writer(fh, delimiter="\t", lineterminator="\n")
-        w.writerow(["genome_key", "n_rows", "n_homer", "n_gtf", "n_repeat_hit", "n_annotated", "n_pending"])
-        for gkey, st in rows:
-            w.writerow([gkey, st["n_rows"], st["n_homer"], st["n_gtf"], st["n_repeat_hit"], st["n_annotated"], st["n_pending"]])
+        w = csv.DictWriter(fh, fieldnames=fieldnames, delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        for gkey in sorted(existing):
+            w.writerow({k: existing[gkey].get(k, "") for k in fieldnames})
     print(f"[06] wrote {out_summary}", flush=True)
     return 0
 

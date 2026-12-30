@@ -264,21 +264,25 @@ def prepare_genome(gkey: str, row: dict, force: bool = False) -> dict:
             report["note"] = f"missing extras: {missing}"
             return report
         chrom_xform = strip_version if chrom_fix == "strip_version" else None
-        layers = [Path(gene_anno)] + extras
-        stats = merge_annos(layers, gene_path, chrom_xform=chrom_xform)
-        report["note"] = (
-            report["note"]
-            + f"; transcript_level_layers={len(layers)}; merged_exons="
-            + ",".join(str(v) for v in stats.values())
-        ).strip("; ")
-        # keep work/refs/{key}/genes.gtf as symlink to raw63 GTF
-        link = ref_dir / "genes.gtf"
         if gkey == "Helianthus_annuus":
+            # Helianthus 使用 raw63 主 GTF 构建覆盖当前全部 bed 位点的 ±100kb
+            # 转录本子集（约 20k transcripts），避免全量 713k exon GTF 使 HOMER 极慢；
+            # GTF feature/biotype 仍由 10_gtf_feature_annotate 使用完整 primary+extra。
             subset = raw63_dir / "genes_subset_pm100kb.gtf"
-            n_tx = subset_gtf_for_bed(unique_bed, gene_path, subset, pad=100000)
-            report["note"] = (report["note"] + f"; helianthus_subset_tx={n_tx}").strip("; ")
+            n_tx = subset_gtf_for_bed(unique_bed, Path(gene_anno), subset, pad=100000)
             gene_path = subset
             gene_out = str(subset)
+            report["note"] = (report["note"] + f"; helianthus_subset_tx={n_tx}; helianthus_source=raw63_gtf").strip("; ")
+        else:
+            layers = [Path(gene_anno)] + extras
+            stats = merge_annos(layers, gene_path, chrom_xform=chrom_xform)
+            report["note"] = (
+                report["note"]
+                + f"; transcript_level_layers={len(layers)}; merged_exons="
+                + ",".join(str(v) for v in stats.values())
+            ).strip("; ")
+        # keep work/refs/{key}/genes.gtf as symlink to merged transcript-level GTF
+        link = ref_dir / "genes.gtf"
         if link.exists() or link.is_symlink():
             link.unlink()
         try:
@@ -291,9 +295,9 @@ def prepare_genome(gkey: str, row: dict, force: bool = False) -> dict:
     if run_homer and fasta:
         if fa_out.exists() and not force:
             report["note"] = (report["note"] + "; reuse_existing_fa").strip("; ")
-        elif gkey == "Amaranthus_palmeri_hap1":
+        elif gkey in ("Amaranthus_palmeri_hap1", "Amaranthus_palmeri_hap2"):
             cmap = load_chrom_map(row.get("chrom_map_path") or "")
-            # CM -> 1A
+            # CM -> 1A / 1B
             n = rewrite_fasta_headers_v2(Path(fasta), fa_out, cmap)
             report["note"] = (report["note"] + f"; renamed_fa_headers={n}").strip("; ")
         elif chrom_fix == "strip_version":
@@ -388,11 +392,18 @@ def main():
         "n_bed_missing_fa",
         "note",
     ]
+    existing = {}
+    if out.exists():
+        with open(out, newline="") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                existing[r["genome_key"]] = r
+    for r in reports:
+        existing[r["genome_key"]] = {k: r.get(k, "") for k in fields}
     with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields, delimiter="\t", lineterminator="\n")
         w.writeheader()
-        for r in reports:
-            w.writerow({k: r.get(k, "") for k in fields})
+        for gkey in sorted(existing):
+            w.writerow({k: existing[gkey].get(k, "") for k in fields})
     print(f"[02] wrote {out}")
 
 
