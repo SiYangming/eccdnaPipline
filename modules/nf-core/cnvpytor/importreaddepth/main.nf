@@ -28,6 +28,9 @@ process CNVPYTOR_IMPORTREADDEPTH {
         -rd $input_file \\
         $args \\
         $reference
+    cnvpytor \\
+        -root ${prefix}.pytor \\
+        -gc $fasta
     """
 
     stub:

@@ -4,8 +4,8 @@ process CNVPYTOR_HISTOGRAM {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/bb/bbb6343edff4191cb1f445b2aac028d1f805ed5a7d50799513c82531bcfdede5/data':
-        'community.wave.seqera.io/library/cnvpytor_make:a8fdcebe82041114' }"
+        'https://depot.galaxyproject.org/singularity/cnvpytor:1.3.1--pyhdfd78af_1':
+        'quay.io/biocontainers/cnvpytor:1.3.1--pyhdfd78af_1' }"
 
     input:
     tuple val(meta), path(pytor)
@@ -14,7 +14,7 @@ process CNVPYTOR_HISTOGRAM {
 
     output:
     tuple val(meta), path("${pytor.baseName}.pytor")	, emit: pytor
-    tuple val("${task.process}"), val('cnvpytor'), val('1.3.2'), emit: versions_cnvpytor, topic: versions
+    tuple val("${task.process}"), val('cnvpytor'), val('1.3.1'), emit: versions_cnvpytor, topic: versions
     // cnvpytor version is hardcoded due to this error when calling cnvpytor --version
     // > cnvpytor --version
     // 2026-03-13 16:14:08,088 - cnvpytor - ERROR - Some reference genome resource files are missing.
