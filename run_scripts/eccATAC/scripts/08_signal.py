@@ -121,22 +121,40 @@ def worker(task):
     ends = G_END[i0:i1]
     uids = G_UID[i0:i1]
     n = len(starts)
-    reg_end = min(reg_end, G_CHROM_LEN)
-    reg_start = max(0, reg_start)
+
+    if kind != "long":
+        reg_end = min(reg_end, G_CHROM_LEN)
+        reg_start = min(max(0, reg_start), G_CHROM_LEN)
+        if reg_end <= reg_start:
+            out = os.path.join(G_TMPDIR, f"{G_TAG}_{G_MODE}_{i0}.tsv")
+            with open(out, "w") as fh:
+                for k in range(n):
+                    if G_MODE == "loci":
+                        fh.write(f"{uids[k]}\tNA\tNA\n")
+                    else:
+                        fh.write(f"{uids[k]}\tNA\tNA\tNA\n")
+            return out
 
     if G_MODE == "loci":
         out = os.path.join(G_TMPDIR, f"{G_TAG}_loci_{i0}.tsv")
-        # long loci: query pyBigWig directly, never materialise a huge array
+        # long loci: query pyBigWig directly, never materialise a huge array.
+        # 注意: long 任务的 reg_start/reg_end 是占位 0，不能套用 short 的区间检查。
         if kind == "long":
             handles = [pyBigWig.open(p) for p in G_BWS]
             with open(out, "w") as fh:
                 for k in range(n):
-                    s0 = int(starts[k])
-                    e0 = min(int(ends[k]), G_CHROM_LEN)
+                    s0 = int(np.clip(int(starts[k]), 0, G_CHROM_LEN))
+                    e0 = int(np.clip(int(ends[k]), 0, G_CHROM_LEN))
+                    if e0 <= s0:
+                        fh.write(f"{uids[k]}\tNA\tNA\n")
+                        continue
                     ms, xs = [], []
                     for bw in handles:
-                        m = bw.stats(G_CHROM, s0, e0, type="mean")[0]
-                        x = bw.stats(G_CHROM, s0, e0, type="max")[0]
+                        try:
+                            m = bw.stats(G_CHROM, s0, e0, type="mean")[0]
+                            x = bw.stats(G_CHROM, s0, e0, type="max")[0]
+                        except RuntimeError:
+                            continue
                         if m is not None:
                             ms.append(m)
                         if x is not None:
@@ -303,7 +321,7 @@ def run_pass(gkey, src, out_path, mode, bws, chrom_sizes, tmpdir, procs):
             G_CHROM = chrom
             G_CHROM_LEN = chrom_sizes[chrom]
             if mode == "loci":
-                tasks = build_loci_tasks(starts, ends)
+                tasks = build_loci_tasks(starts, ends, long_max=1_000_000)
             else:
                 chunks = make_chunks(starts)
                 tasks = [(i0, i1, int(starts[i0]), int(ends[i0:i1].max()), "short")

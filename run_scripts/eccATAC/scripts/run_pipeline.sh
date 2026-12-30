@@ -15,7 +15,7 @@ ORDER=(Arabidopsis_thaliana Solanum_lycopersicum Triticum_aestivum Oryza_sativa)
 FROM="${FROM:-03}"
 PROCS="${PROCS:-16}"
 
-stage_ge () { [[ "$1" -ge "${FROM}" ]]; }
+stage_ge () { [[ $((10#$1)) -ge $((10#${FROM})) ]]; }
 
 if stage_ge 03; then
   bash "${SCRIPT_DIR}"/03_init_cmnode.sh 2>&1 | tee work/logs/03_init.log
@@ -56,10 +56,14 @@ if stage_ge 11; then
   python3 "${SCRIPT_DIR}"/11_drought_atac.py 2>&1 | tee work/logs/11_drought_atac.log
 fi
 if stage_ge 12; then
-  python3 "${SCRIPT_DIR}"/12_annotate_merge.py 2>&1 | tee work/logs/12_annotate_merge.log
+  sp_args=()
+  for k in "${ORDER[@]}"; do sp_args+=(--species "${k}"); done
+  python3 "${SCRIPT_DIR}"/12_annotate_merge.py "${sp_args[@]}" 2>&1 | tee work/logs/12_annotate_merge.log
 fi
 if stage_ge 13; then
-  python3 "${SCRIPT_DIR}"/13_annotation_tables.py 2>&1 | tee work/logs/13_annotation_tables.log
+  sp_args=()
+  for k in "${ORDER[@]}"; do sp_args+=(--species "${k}"); done
+  python3 "${SCRIPT_DIR}"/13_annotation_tables.py "${sp_args[@]}" 2>&1 | tee work/logs/13_annotation_tables.log
 fi
 if stage_ge 14; then
   python3 "${SCRIPT_DIR}"/14_drought_annotation.py 2>&1 | tee work/logs/14_drought_annotation.log
