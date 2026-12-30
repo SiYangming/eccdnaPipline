@@ -2,9 +2,13 @@
 # -*- coding: utf-8 -*-
 """Cross-engine locus table: merge the 8 engine tables into one deduplicated table.
 
-Key: (species, haplotype, chrom, start, end) -- strand is NOT part of the key.
+Key: (species, haplotype, chrom, start, end, strand) -- strand IS part of the key
+(2026-12-27): only records with identical species/haplotype/chrom/start/end AND
+strand collapse into one locus; '+' / '-' / '.' at the same coordinates are
+separate loci.  NO_STRAND engines (CIRCexplorer2, CircleFinder, ecc_finder,
+CircleMap) are written as '.'.
 Per locus:
-  strand              '+' / '-' only when every supporting record agrees; else '.'
+  strand              locus strand (from the key; uniform by construction)
   n_engines, engines  distinct engines (canonical ENGINES order, ';'-joined)
   n_samples, samples  distinct samples (';'-joined, sorted)
   n_samples_plus/minus/unstranded/mixed
@@ -112,7 +116,7 @@ def write_intermediate(database_dir, tmp_path, tmp_dir):
                     strand = "." if engine in NO_STRAND else clean_strand(f[idx["strand"]])
                     fout.write("\t".join([
                         f[idx["species"]], f[idx["haplotype"]], chrom, str(start), str(end),
-                        engine, strand, f[idx["sample"]],
+                        strand, engine, f[idx["sample"]],
                     ]) + "\n")
                     n_kept += 1
             stats[engine] = {"input_rows": n_in, "skipped_rows": n_skip, "included_rows": n_kept}
@@ -124,7 +128,7 @@ def write_intermediate(database_dir, tmp_path, tmp_dir):
     env["LC_ALL"] = "C"
     with open(sorted_path, "wt") as dst:
         subprocess.check_call([
-            "sort", "-t", "\t", "-k1,1", "-k2,2", "-k3,3", "-k4,4n", "-k5,5n",
+            "sort", "-t", "\t", "-k1,1", "-k2,2", "-k3,3", "-k4,4n", "-k5,5n", "-k6,6",
             "-T", tmp_dir, "-S", "4G", tmp_path,
         ], stdout=dst, env=env)
     return stats, sorted_path
@@ -167,12 +171,7 @@ def aggregate(sorted_path, out_path, tracking):
                         unstr += 1
                 else:
                     mixed += 1
-            if strand_all == {"+"}:
-                locus_strand = "+"
-            elif strand_all == {"-"}:
-                locus_strand = "-"
-            else:
-                locus_strand = "."
+            locus_strand = cur_key[5]
             read_types, platforms, read_classes = set(), set(), set()
             for s in samples:
                 if s not in tracking:
@@ -213,19 +212,17 @@ def aggregate(sorted_path, out_path, tracking):
 
         for line in fin:
             f = line.rstrip("\n").split("\t")
-            key = tuple(f[:5])
+            key = tuple(f[:6])
             if key != cur_key:
                 emit()
                 cur_key = key
                 n_records = 0
-                strand_all = set()
                 eng_samples = {}
                 sample_strands = {}
-            engine = f[5]
-            strand = f[6]
+            strand = f[5]
+            engine = f[6]
             sample = f[7]
             n_records += 1
-            strand_all.add(strand)
             eng_samples.setdefault(engine, set()).add(sample)
             sample_strands.setdefault(sample, set()).add(strand)
             engine_samples[engine].add(sample)

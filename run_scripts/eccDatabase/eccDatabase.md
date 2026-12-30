@@ -131,9 +131,16 @@ if (!exists("PROJ_ROOT")) {
 
 ### 4.5 置信分层
 
-- 分层依据是**支持该位点的独立引擎数**与引擎类型（短读/长读）。
-- 分层必须在 `*_confidence_sets_*` 生成脚本或文档中**显式定义 S1–S4 的语义**；当前仓库内未见定义（见 8.4），在补上定义前不得对外发布该表。
-- RO 层另设 `evidence_class`（15.8），与 S1–S4 **不是同一套口径**，不得互相映射；S1–S4 仍不得对外发布。
+- 分层依据是**支持该位点的独立引擎数**、引擎 read support 与引擎类型（短读/长读）。
+- 2026-12-25 起 S1–S4 已在新的八引擎合并去重表（25,262,232 位点）上重建并显式定义（脚本 `scripts/build_confidence_sets.py`，见 21 章）：
+  - `strong_support`：至少一个支持引擎的 `support_max ≥ 5`（沿用旧 `high_read_support` 的最小阈值 5）；
+  - `n_strong_engines`：`support_max ≥ 5` 的不同引擎数；
+  - `long_supported`：`read_class` 含 `long`（`long` 或 `long;short`）。
+  - **S2**：`n_engines ≥ 2` 且 `n_strong_engines ≥ 2`；
+  - **S1**：S2 且（`n_engines ≥ 3` 或 `long_supported`），严格核心；
+  - **S3**：`n_engines ≥ 2` 或 `n_samples ≥ 2` 或 `long_supported` 或 `strong_support`，扩展分析集；
+  - **S4**：不属于 S3 的其余位点（S3 与 S4 互补，S1 ⊂ S2 ⊂ S3）。
+- RO 层另设 `evidence_class`（15.8），与 S1–S4 **不是同一套口径**，不得互相映射。
 
 ## 五、输出表
 
@@ -167,14 +174,15 @@ if (!exists("PROJ_ROOT")) {
 | `eccDNA_locus_nine_merge_stats.tsv` / `_cluster_stats.tsv` | 小 | 汇总统计 |
 | `eccDNA_locus_soft_merge_stats.tsv` | 6.6 KB | 软合并统计 |
 
-### 5.4 置信分层表（已入库，口径待补）
+### 5.4 置信分层表（2026-12-25 已在八引擎合并表上重建）
 
 | 文件 | 行数 | 内容 |
 |---|---|---|
-| `eccDNA_confidence_sets_by_species.tsv` | 16 | `species × total_loci × S1–S4` 计数与三类百分比 |
-| `eccDNA_confidence_sets_by_chromosome.tsv` | 2,135 | 同口径下钻到染色体级 |
+| `eccDNA_confidence_sets_by_species.tsv` | 17 个 genome_key | `genome_key/species/haplotype × total_loci × S1–S4` 计数与三类百分比 |
+| `eccDNA_confidence_sets_by_chromosome.tsv` | 1,669 | 同口径下钻到染色体级 |
+| `eccDNA_all_engines_dedup_confidence_tiers.tsv.gz` | 25,262,232 | 逐位点层级明细（`max_support/n_strong_engines/S1/S2/S3/confidence_tier` 等） |
 
-两表已于 2026-12-13 从项目根移入本目录统一管理。字段为 `S1_n…S4_n` 及其 `pct_of_chrom / pct_of_species_set / pct_of_global_set`，**S1–S4 的语义未在仓库任何文档中定义**，见 8.4。
+定义见 4.5 与 21 章；旧 6 引擎版本已归档到 `_archive/_confidence_sets_pre_8engine_20261225/`（本地）与 `~/_archive/eccDatabase_pre_8engine_confidence_20261225/`（cmnode）。字段 `S1_n…S4_n` 为嵌套集合大小（S1 ⊂ S2 ⊂ S3，S4 为 S3 补集），`pct_of_chrom / pct_of_species_set / pct_of_global_set` 分别按染色体、物种和全局集合分母计算。
 
 ### 5.5 RO 归并层（2026-12-13 已生成，2026-12-17 已归档）
 
@@ -358,6 +366,9 @@ eccDatabase/
     figures_test/                # 旧测试产物（den_cairo_test / zz_test_savefig）
     *_pycache/
   eccDatabase__archive/          # 各轮修订旧表与快照（_dedup_update_*、_circlemap_merge_20261219、_ro_layer_20261217 等）
+
+本地归档（02 萃取/eccDatabase/legacy/）：
+  eccdna.smk/                    # Snakemake 探索流程源码（Snakefile、config/、scripts/merge_candidates.py、scripts/calculate_ecc_score.py、environment.yml、README.md），见 §十七
 ```
 
 约定：
@@ -378,17 +389,13 @@ eccDatabase/
 `engine<TAB>相对路径`，记录扫描到的每个引擎输出文件，能证明「某样本的某引擎输出确实存在过」，属审计证据，不参与分析。现存于
 `_archive/_engine_manifest_20261213/engine_manifest_raw.tsv`。
 
-### 8.3 `eccDNA_confidence_sets_by_chromosome.tsv`（2,135 行）→ 已入库本目录
+### 8.3 `eccDNA_confidence_sets_by_chromosome.tsv`（1,669 行）→ 已入库本目录
 
-`species × chrom × total_loci × S1–S4`。粒度最细，适合做「染色体级置信分布」图；当前无脚本消费，但保留在目录根部作为数据表（5.4）。
+`genome_key/species/haplotype × chrom × total_loci × S1–S4`。粒度最细，适合做「染色体级置信分布」图；当前无脚本消费，保留在 `out/merged/` 作为数据表（5.4）。
 
-### 8.4 `eccDNA_confidence_sets_by_species.tsv`（16 行）→ 已入库本目录
+### 8.4 `eccDNA_confidence_sets_by_species.tsv`（17 行）→ 已入库本目录
 
-`species × total_loci × S1–S4`，是 8.3 的物种级汇总，可直接做置信分层柱图。
-
-> **共同问题（未解决）**：`S1–S4` 的语义（例如「恰好 1 个引擎 / ≥2 个引擎 / 短读共识 / 长读共识」）在 `.trae/documents` 与 `*_columns.md` 中均无定义；且 Oryza 的 S1+S2+S3+S4 = 17,747,353 > total_loci 16,108,659，说明四类**不是互斥划分**。因此在补上定义前：
-> - 不能作为数据库对外字段；
-> - 若要出图，必须在图注写明分层口径，或由脚本显式重算。
+`genome_key/species/haplotype × total_loci × S1–S4`，是 8.3 的物种级汇总；S1–S4 语义已按 4.5 / 21 章显式定义并重算。旧表问题（旧 6 引擎口径未定义、S1+S2+S3+S4 不互斥）已通过显式嵌套定义解决：`S1 ⊂ S2 ⊂ S3`，`S4 = complement(S3)`，故 `S3_n + S4_n = total_loci`。
 
 ### 8.5 服务器旧位点层（2026-12-13 归档）
 
@@ -1015,3 +1022,174 @@ score（第 6 列）Δ 分位：p1 −737.2，p25 −11.41，中位 **−6.19**�
 - 行守恒：`sum(n_records) = 31,395,657` = 8 张主表 `included_rows` 合计。
 - 与 8 张 per-engine dedup 表投影核对：每引擎合并 loci 含该引擎的计数与「dedup 表去掉 strand 后 distinct 坐标键数」逐一对齐（CE2 14,954,092、CircleFinder 7,213,402、find_circ 12,774、CircleSeeker 362、FLEd 870,026、Flye 211,376、ecc_finder 1,078,702、CircleMap 4,003,078 全部 OK）。
 - 回查 3 个抽查位点（Alopecurus `Chr1:72832490-72834256` Flye+ecc_finder；Arabidopsis `1:356737-356972` 四引擎短读；Arabidopsis `1:70668-72902` 三引擎混长/短读）：`samples`、`engines`、链分类计数、`engine_n_samples`、`read_type/platform`、`n_records` 均与主表逐条一致。
+
+## 十七、历史探索流程归档：eccdna.smk（CANDIDATE_MERGE / ECC_SCORE）
+
+> 2026-12-24 从 GitHub 仓库 `SiYangming/eccdna.smk`（本地 `/Users/siyangming/nextflow_nf_core/eccdna.smk`，唯一提交 `2a83077`）提取有价值内容，归档至 `legacy/eccdna.smk/`；本地目录与 GitHub 仓库已清理。归档代码不参与现行建库流程（现行合并口径见 §4、§5.6），仅作参数探索与历史溯源。
+
+### 17.1 定位
+
+- 把原 `circdna.nf`（nf-core/circdna）的两个参数敏感步骤 **CANDIDATE_MERGE**（ECCsplorer + Circle-Map 候选按区间合并）与 **ECC_SCORE**（junction reads + 深度比 + TE penalty 综合评分）单独用 Snakemake 编排，实现秒级参数重算 / 网格搜索，避免改参数触发上游重跑。
+- 原 README 称两个脚本与 circdna.nf `bin/` 同名脚本内容一致，迁移的只是编排层（未在当前归档中逐行比对）。
+- 未产出任何进入八引擎交付表的字段；`ecc_score` / `grade` 仅用于当时的候选排序探索。
+
+### 17.2 归档文件（`legacy/eccdna.smk/`）
+
+| 文件 | 作用 |
+|---|---|
+| `Snakefile` | 两条 rule：`candidate_merge` → `ecc_score`，输出 `results/merged/{sample}_merged.bed`、`results/scored/{sample}_scored.bed` |
+| `config/config.yaml` | 参数：`candidate_merge.max_distance`、`ecc_score.w1/w2/w3`、`output_dir` |
+| `config/samples.yaml` | 样本级输入路径：`gdna_mosdepth_bed`、`eccdna_mosdepth_bed`、`eccsplorer_bed`、`circle_map_bed`、可选 `repeat_bed`（原为模板，只有 `EXAMPLE_SAMPLE` 占位） |
+| `scripts/merge_candidates.py` | 读 ECCsplorer / Circle-Map BED，按 chrom+start 排序线性扫描，相邻候选间距 ≤ `max_distance`（默认 100 bp）时并入同一区间，输出带 `sources`、`num_tools`、`junction_reads` 的 BED |
+| `scripts/calculate_ecc_score.py` | 读合并 BED + 两份 mosdepth `regions.bed(.gz)` + 可选 repeat BED，算 ECC_SCORE 并分级 |
+| `environment.yml` / `README.md` | conda 环境 `eccdna-smk`（snakemake≥7、pandas、numpy、pyyaml、bedtools）与原始说明 |
+
+### 17.3 接口契约（Nextflow 产物 → 输入）
+
+| Nextflow 产物 | 路径模式 | 用途 |
+|---|---|---|
+| ECCsplorer 候选 | `{outdir}/eccdna_mode/eccsplorer/*_candidates.bed` | candidate_merge |
+| Circle-Map realign BED | `{outdir}/circlemap/realign/*.bed` | candidate_merge |
+| mosdepth 区域深度 | `{outdir}/mosdepth/{sample}/*.regions.bed.gz` | ecc_score（eccDNA 与 gDNA 各一份） |
+
+### 17.4 ECC_SCORE 口径（脚本内实现）
+
+- 深度：`get_avg_depth()` 按坐标重叠长度加权平均 mosdepth 区间深度（假定区间已按坐标排序，遇 `d_start >= end` 即 break）。
+- 深度比：`log2_ratio = log2((D_eccDNA + 1) / (D_gDNA + 1))`。
+- TE penalty：候选区间与 repeat BED 区间的重叠碱基占比 `te_overlap_ratio`，`te_penalty = te_overlap_ratio * 10`（线性累加，不去重同类 TE）。
+- 综合评分：`ecc_score = w1 * junction_reads + w2 * log2_ratio - w3 * te_penalty`（默认 `w1=1.0, w2=1.0, w3=0.5`；`junction_reads` 取合并表中各来源同名数字列之和）。
+- 分级阈值**硬编码**在脚本里：`ecc_score ≥ 10 → High`，`≥ 5 → Medium`，否则 `Low`（config.yaml 无法调整，需改脚本常量）。
+- 输出列：`chrom, start, end, name, ecc_score, strand, sources, num_tools, junction_reads, eccdna_depth, gdna_depth, log2_depth_ratio, te_overlap_ratio, te_types, grade`。
+
+### 17.5 已知局限（归档时未改）
+
+- `samples.yaml` 只是路径模板，无法从仓库直接复现任何真实样本结果。
+- `merge_candidates.py` 的 `junction_reads` 依赖 BED 第 5 列 `score` 为纯数字（`score.isdigit()`），非数字源会记 0。
+- 评分权重与阈值未经统计校准，且 TE penalty 只用重叠比例，与后续 `eccAnnotation` 基于真实重复注释与 ATAC/分类分析的结论口径不同。
+
+
+---
+
+## 二十一、置信分层 S1–S4 重建（2026-12-25，八引擎合并表）
+
+本节记录 2026-12-25 在当前八引擎跨样本合并去重表上重建的 S1–S4 置信分层；之前的 6 引擎旧表已归档，旧文档中“S1–S4 语义未定义”的说明已由本章取代。
+
+### 21.1 输入与脚本
+
+- 主输入：`out/dedup_cross_sample/eccDNA_all_engines_dedup.tsv.gz`（25,262,232 个位点，8 引擎）。
+- 支持度输入：`out/dedup_cross_sample/{engine}.cross_sample_dedup.tsv.gz`（8 个引擎各自的 `support_max`；逐位点匹配率 25,262,232 / 25,262,232）。
+- 生成脚本：`scripts/build_confidence_sets.py`（本地镜像同步，cmnode 位于 `/home/siyangming/PlanteccDNADB/eccdnaPipline/run_scripts/eccDatabase/scripts/build_confidence_sets.py`）。
+- 运行日志：`out/merged/confidence_sets_build_20261225.log`。
+- 旧表归档：`_archive/_confidence_sets_pre_8engine_20261225/`；cmnode：`~/_archive/eccDatabase_pre_8engine_confidence_20261225/`。
+
+### 21.2 显式定义（嵌套集合）
+
+- `strong_support`：至少一个支持引擎的 `support_max ≥ 5`（沿用旧 `high_read_support` 的最小 support=5 阈值）。
+- `n_strong_engines`：该位点 `support_max ≥ 5` 的不同引擎数。
+- `long_supported`：`read_class` 含 `long`（`long` 或 `long;short`）。
+- **S2（高置信）**：`n_engines ≥ 2` 且 `n_strong_engines ≥ 2`。
+- **S1（严格核心）**：S2 且（`n_engines ≥ 3` 或 `long_supported`）。
+- **S3（扩展分析集）**：`n_engines ≥ 2` 或 `n_samples ≥ 2` 或 `long_supported` 或 `strong_support`。
+- **S4（其余集）**：不属于 S3 的位点；`S1 ⊂ S2 ⊂ S3`，`S3 ∪ S4 = 全部位点`，`S3 ∩ S4 = ∅`。
+- 说明：新合并表未保留旧版“同一样本内逐引擎支持矩阵”，因此 S2 以“跨引擎 + 至少两个引擎各自 support_max≥5”作为旧口径的可核验代理；分层以当前表字段与支持度重新计算，不与旧 6 引擎数字比较。
+
+### 21.3 输出表
+
+| 文件 | 行数 | 内容 |
+|---|---:|---|
+| `out/merged/eccDNA_confidence_sets_by_species.tsv` | 17 | genome_key × total_loci × S1–S4 计数与三类百分比 |
+| `out/merged/eccDNA_confidence_sets_by_chromosome.tsv` | 1,669 | genome_key × chrom 粒度 |
+| `out/merged/eccDNA_all_engines_dedup_confidence_tiers.tsv.gz` | 25,262,232 | 逐位点 `max_support/n_strong_engines/strong_support/long_supported/S1/S2/S3/confidence_tier` |
+
+### 21.4 全局与分物种结果
+
+- 全局：total **25,262,232**；S1 **424,575**（1.68%）；S2 **984,685**（3.90%）；S3 **10,375,754**（41.07%）；S4 **14,886,478**（58.93%）。S3+S4=total 校验通过。
+
+| genome_key | total | S1 | S2 | S3 | S4 | S3% | S3占全局% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Alopecurus_myosuroides | 2,405 | 1 | 1 | 2,405 | 0 | 100.000000% | 0.023179% |
+| Amaranthus_palmeri_hap1 | 10,885 | 0 | 0 | 10,885 | 0 | 100.000000% | 0.104908% |
+| Amaranthus_palmeri_hap2 | 10,851 | 0 | 0 | 10,851 | 0 | 100.000000% | 0.104580% |
+| Arabidopsis_thaliana | 2,072,427 | 7,926 | 15,442 | 1,123,342 | 949,085 | 54.204177% | 10.826606% |
+| Artemisia_annua | 54,983 | 1 | 1 | 6,100 | 48,883 | 11.094338% | 0.058791% |
+| Beta_vulgaris | 60,434 | 5 | 154 | 16,329 | 44,105 | 27.019559% | 0.157377% |
+| Cryptomeria_japonica | 6,908 | 0 | 0 | 200 | 6,708 | 2.895194% | 0.001928% |
+| Cynodon_dactylon | 14,064 | 106 | 180 | 3,416 | 10,648 | 24.288965% | 0.032923% |
+| Daucus_carota | 66,817 | 1 | 13 | 3,394 | 63,423 | 5.079546% | 0.032711% |
+| Helianthus_annuus | 3,811 | 0 | 0 | 3,811 | 0 | 100.000000% | 0.036730% |
+| Lycium_ruthenicum | 740,110 | 641 | 1,041 | 56,021 | 684,089 | 7.569280% | 0.539922% |
+| Nicotiana_benthamiana | 39,957 | 34 | 92 | 3,565 | 36,392 | 8.922091% | 0.034359% |
+| Oryza_sativa | 19,016,278 | 393,753 | 936,220 | 7,091,032 | 11,925,246 | 37.289274% | 68.342330% |
+| Solanum_lycopersicum | 885,175 | 2,119 | 7,637 | 152,849 | 732,326 | 17.267659% | 1.473136% |
+| Tragopogon_porrifolius_hap1 | 69,687 | 0 | 8 | 1,661 | 68,026 | 2.383515% | 0.016008% |
+| Tragopogon_porrifolius_hap2 | 73,031 | 0 | 8 | 2,058 | 70,973 | 2.817981% | 0.019835% |
+| Triticum_aestivum | 2,134,409 | 19,988 | 23,888 | 1,887,835 | 246,574 | 88.447669% | 18.194678% |
+
+### 21.5 校验与使用建议
+
+- 校验：17 个 genome_key 全部满足 `S1_n ≤ S2_n ≤ S3_n ≤ total_loci`、`S3_n + S4_n = total_loci`；1,669 个染色体行汇总与物种表逐项一致；25,262,232 个位点均成功匹配到引擎 support（matched_support=25,262,232）。
+- 全物种覆盖：S3 在全部 17 个 genome_key 均为非零（最低 Cryptomeria_japonica 2.90%，最高 Alopecurus/Amaranthus/Helianthus 100%）；S2/S1 仍有部分小物种为 0，不能直接作为全物种共同分析集。
+- 推荐：**后续跨物种主分析采用 S3**；高置信敏感性分析用 S2；严格验证用 S1；S4（单引擎、单样本、弱支持、短读的其余集）不进入主分析。
+- 风险提示：S3 仍受物种样本/引擎覆盖差异影响（Oryza 占 S3 全局约 68.3%）；跨物种比较建议做物种内比例、抽平或分层展示，不要直接把原始 S3 位点数解释为生物学丰度。
+- 后续过滤：如需 S3 子集，可按 `out/merged/eccDNA_all_engines_dedup_confidence_tiers.tsv.gz` 的 `S3 == 1`（或 `confidence_tier ∈ {S1,S2,S3}`）与 `eccAnnotation` 新合并注释表按坐标连接。
+
+### 21.6 方案 2 下游重建记录（2026-12-25，八引擎合并表）
+
+- 方案 2 口径：以新八引擎合并表全量位点为输入重建下游模块（本轮重建的是**全量下游**，官方数据库/注释组成统计以本全量结果为准）；S3 子集下游重算见第二十二章。S3 作为后续推荐主分析集已单独输出，可按需与注释表按坐标连接。
+- **eccAnnotation**：`09_aggregate_stats_merged.py` 基于新合并注释表重算 `work/annotation_stats/` 小表并重出 L7 图件；脚本与统计输出已同步本地/`cmnode`。
+- **eccEvolution**：新合并表 staging 后重跑 00–14（含 07/08/10/12/13/14/18/20/21/23 等）；新增保守性结果 `out/conservation/full_Ath`（loci 1,579,102；background 1,228,165）与 `full_Oryza`（loci 17,190,943；background 7,200,000）。旧 `annotation_matched_Ath/Oryza` 已归档至 `~/_archive/eccEvolution_conservation_matched_pre_8engine_20261225/`；HOMER 对新的背景抽样（Ath 250,000、Oryza 600,000）重注释后重算 `annotation_matched_*`（19），`length_bin_stats.tsv`（22）与 `ggpubr_three_forms/data/*`（23）已重算；`03` 密度图、`06/07/08/09/10` 保守性图件已重出并同步本地 `03 整合草稿/eccEvolution/figures/conservation/`。
+- **eccDiff**：`s07_parse_annotation.py` 改用 `eccAnnotation/out/eccDNA_all_engines_dedup_annotated.tsv.gz`（并过滤 `Oryza sativa`）后重跑；映射 97,140/97,140（100%）。本地完成 R 阶段 22、10–11、13–21、23 并将 `out/results/` 同步回 `cmnode`；阶段 12 gProfiler 因外部网络（`biit.cs.ut.ee:80`）不可达未重跑（保留原有 enrichment 结果）。部分依赖 `work/data/old` 的旧引擎图件在本地缺输入，未全部重出。
+- **eccATAC**：基于新八引擎合并表重跑 staging 与 00–18。修复 `08_signal.py` 长区间占位坐标导致全 loci 信号 `NA` 的问题（`long_max=1_000_000` 分流，long/short 分支分别处理并保留区间边界保护），四物种信号已恢复并在 `out/{genome_key}_atac.tsv.gz` 补回；`run_pipeline.sh` 修复 12/13 需显式传 `--species`。`09_motif.sh` 四物种并行产出 top motif（Ath `GTTTAGGG`、Sol `TTAGGGTT`、Tri `ACTCGCGT`、Oryza `ATATTGGC`）。信号修复后重跑 10 汇总更新、12 `--summaries-only`、13 与 15，`annotation_atac_summary.tsv`、`gene_level_summary.tsv`、`repeat_hit_atac.tsv`、`te_class_atac.tsv`、`te_overall_atac.tsv` 已非空；`summary_species_atac.tsv` 的 `mean_signal`：Ath 5.4449、Sol 21.4588、Tri 0.1346、Oryza 2.1073。16–18 图表数据保持产出；完整修复日志：`eccATAC/work/logs/08_signal_loci_fix_20261225.log`、`09_motif_*.log`、`12_summaries_fix.log`、`13_fix.log`、`15_fix.log`。`out/` 已同步本地。本地 L7 图件 `02_annotation_plots`、`03_te_plots`、`05_class_profiles` 及 `01_plot` 的 profile/heatmap 已用新数据重出；`insert_size` 与 `04_combined_plots` 因本地缺少 `ATACseq_results/.../samtools/*_T1.stats` 未完整重出（待服务器侧或补齐 stats 后重跑）。
+- 代码同步：上述脚本改动已同步 `cmnode:/home/siyangming/PlanteccDNADB/eccdnaPipline/run_scripts/` 与本地 `02 萃取/` 对应 `scripts/`；旧 `eccATAC` 工作/输出保留归档 `~/_archive/eccATAC_pre_merged_20261225/`。
+
+## 二十二、S3 子集下游统计与图表重算（2026-12-25；2026-12-26 补全）
+
+### 22.0 统计口径（按用户要求固定）
+
+- **eccDatabase 数据库统计与 eccAnnotation 注释组成统计的正式口径一律为全量**：全量八引擎合并去重表 **25,262,232** 位点、S1–S4 计数、17 genome_key/1,669 染色体汇总，以及全量注释组成统计（`eccAnnotation/out/anno_stats/`、本地 `02 萃取/eccAnnotation/work/annotation_stats`）保持原路径和原数字不动，本文件第五、二十一章仍为正式统计口径，不以 S3 数字替换。
+- S3（`S3==1`，**10,375,754** 位点，41.07%）仅作为下游分析子集；S3 统计、表、图统一放在各模块 `*_S3` 目录（如 `eccAnnotation/work/annotation_stats_S3`、`eccAnnotation/out_S3/anno_stats`、`cmnode:eccATAC_S3`、`cmnode:eccEvolution_S3`），只用于 S3 下游重算和与全量比较，**不作为数据库/注释官方统计**。
+
+### 22.1 子集构建
+
+- 脚本：`scripts/build_s3_subsets.py`（已同步 `cmnode:/home/siyangming/PlanteccDNADB/eccdnaPipline/run_scripts/eccDatabase/scripts/`）。
+- 从新八引擎合并表按 `S3 == 1` 过滤：总位点 **10,375,754**，17 个 genome_key；S3 合并表 `out_S3/eccDNA_all_engines_dedup_S3.tsv.gz`、uid 映射 `out_S3/S3_loci_with_uid.tsv.gz`、分物种计数 `out_S3/S3_species_counts.tsv`（cmnode `eccDatabase/out_S3/`；本地同步合并表与计数）。
+- 同步生成 S3 注释表 `eccAnnotation/out_S3/eccDNA_all_engines_dedup_annotated_S3.tsv.gz`（10,375,754 行）；s3-only 过滤/汇总脚本统一放在 `scripts/s3_subset/`（本轮补全新增 `complete_evolution_s3.py`、`complete_atac_s3.py`、`remap_synteny_s3.py`、`atac_s3_observed_subsample.sh`、`atac_s3_matrices_needed.sh`、`patch_atac_s3_motif.py`）。S3 子集仅覆盖 dedup 合并位点，不含 multiseg 片段行，因此下游 `multi_copy` 类在 S3 中不出现。
+
+### 22.2 各下游模块 S3 结果（全部补全，均为 S3-only，无全量/S3 对比图）
+
+- **eccAnnotation**：`09_aggregate_stats_merged.py` 以 S3 注释表重算 7 张统计表至 `eccAnnotation/out_S3/anno_stats/`（本地 `02 萃取/eccAnnotation/work/annotation_stats_S3/`）；用 S3 统计重出 60 个 S3-only 图件到本地 `03 整合草稿/eccAnnotation/figures_S3/`。**以上仅为 S3 下游口径；官方注释组成统计仍为全量（22.0）。**
+- **eccATAC**：S3 根 `cmnode:eccATAC_S3` 已补全为完整可重跑流程：构建 S3 `in/ecc_beds`、`in/ecc_breakpoints(+_meta)`（由 S3 位点重算断点并按原分类优先级去重）、`in/annotated`、`work/segments`、`work/signals`、`work/overlap`；重跑 04 窗口/points、05 observed 与 subsample、06 置换（4 物种 × class × ±100/250/500/1000，`summary_species_atac.tsv` / `summary_class_atac.tsv` 的 `fold_bp_500` / `p_bp_500` 已填非 NA，并输出 `enrichment_stats.tsv`）、09 HOMER top motif、07/16 computeMatrix（2 kb 与 1 kb 矩阵）、10 合并（每物种 S3 内重算 q75，输出 `out/{gkey}_atac.tsv.gz` 并补 `breakpoint_fold_enrichment`、`breakpoint_p_value`、`ndr_flag`）、12 注释合并、11/14 drought（6 张 `drought_*` 表）、17/18 class 曲线；13/15 汇总沿用 S3 过滤表重算结果。S3-only 图件补齐全部 **23 组 × 3 格式 = 69 个文件**（含 01 的 4 物种 `profile_start/profile_end/heatmap/insert_size` 与 04 的 3 张跨物种图），位于本地 `03 整合草稿/eccATAC_S3/figures/`；本地 `02 萃取/eccATAC_S3/out/` 已同步 16 个汇总表（含 `drought_*`、`enrichment_stats.tsv`），S3 逐位点大表保存在 `cmnode:eccATAC_S3/out/`。S3 仅 dedup 位点，不含 multiseg `multi_copy`（n_class=2 vs 全量 3）；S3 `motif_top` 用补跑完成的 S3 HOMER 结果回填。
+- **eccEvolution**：建立 S3 `in/ecc_loci/{bed,tsv}`、`work/te_intersect/{gk}`（`hits.tsv.gz` 按 S3 uid 过滤，基因组 RM 注释与全量随机背景复用）、并链接全量不变的 `chrom_sizes/te_age/orthofinder/anno`；补跑 10 TE 组成/富集、12 单倍型/亚基因组/17 个 `*_length_dist.tsv`、18 TE age（`te_age_ecc_vs_bg.tsv`、`_exploratory_ks.tsv`、`_samples.tsv.gz`、`te_age_dist.tsv`、`te_ltr_counts.tsv`）、21/25/26 orthogroup 注释/查询/位点表；新增 `remap_synteny_s3.py` 对 S3 synteny 边保留 src∈S3 的全部行并按 S3 dst BED 重算 `dst_uid/support`（修正双端过滤导致 mapped/unmapped 丢失）；01_plot 全部非保守性图件重出。保守性类分析沿用 S3 位点过滤的 full `conservation_class`（伙伴宇宙保持全量），S3 `locus_scores`/`summary_conservation`/19/22/23 与 165 个保守性图件已在前轮重算；连同 01_plot 共 **210 个 S3 图件**（本地 `03 整合草稿/eccEvolution/figures_S3/`）。本地同步新增全部小表（含 17 个 length_dist、te_age、te_enrichment、orthogroup_* 等），S3 逐位点大文件在 `cmnode:eccEvolution_S3/out/`。
+- **eccDiff**：eccDiff 的四个区域集为 Oryza 8 自测样本原始引擎聚类区域，与 S3 合并位点并非同一坐标体系；按区间与 S3 Oryza 合并区间重叠检查：CE2 167,203/167,204（99.9994%）、CF 54,249/54,249（100%）、FC 58/58（100%）、DB 170,705/170,706（99.9994%）。S3 过滤仅剔除 CE2、DB 各 1 个区域，CF/FC 无剔除，因此 S3 的 eccDiff 结果与全量统计等价；已在 `02 萃取/eccDiff/out_S3/`（及 cmnode `eccDiff/out_S3/`）补齐 `S3_region_overlap_summary.tsv`、`S3_equivalence_note.txt` 与全量主汇总表的 S3 等价副本 `results/summary/`。
+
+### 22.3 S3 相对全量八引擎的结论变化
+
+- **eccAnnotation 组成**：整体稳定；S3 下游统计 unique 注释组成 Intergenic 55.56%→57.01%、promoter-TSS 16.13%→15.85%、exon 10.09%→10.31%、intron 7.17%→6.32%、TTS 7.71%→7.54%、Organelle 3.30%→2.85%。结论“以基因间区为主、基因相关区域占少数”不变；正式统计仍采用全量数字（22.0）。
+- **eccATAC 开放率**：主结论方向不变但表述需注意阈值与位点集差异：Ath 启动子开放率基本稳定（35.26%→35.13%），rRNA 开放仍极高（89.99%→91.56%）；Solanum 启动子开放率由 45.65% 降至 14.09%，而 exon 71.08%→75.29%、TTS 55.55%→56.94% 仍高，说明“启动子高开放”不是 Solanum 稳定结论；Oryza 启动子 32.79%→37.26%，重新略高于 exon（36.61%），二者接近；Oryza repeat_hit 的总体负向差异在 S3 更明显（repeat_hit=0 30.94% vs 1 20.82%，全量 25.78% vs 24.51%）。因此“NDR/重复需按 TE 类别和 rDNA 分层，不能笼统说重复区更开放”的结论不变且更明确；开放率绝对值受 S3 重新计算 q75 影响，不能与全量绝对值直接一一比较。
+- **eccATAC 置换/motif/drought**：±500 bp 置换 fold（全量→S3）：Ath 0.956→0.992（p 1→0.78，均 ns）、Solanum 2.59→4.18（p≈0.001，增强）、Triticum 1.88→1.98（p≈0.001，稳定）、Oryza 0.913→0.933（p≈1，均 ns）；开放/置换定性方向不变。S3 top motif（全量→S3）：Ath `GTTTAGGG`→`CSCTAAMC`、Solanum `TTAGGGTT`→`AACCCTAA`（后者为前者的反向互补，仍属端粒重复）、Triticum `ACTCGCGT`→`TCTGTTAC`、Oryza `ATATTGGC`→`RGMCTAAW`；即 **Ath/Triticum/Oryza 的 de novo top motif 对位点集敏感**，Solanum 端粒重复信号仍存在，motif 结论需降级为描述性。11/14 drought 6 张表已按 S3 补齐，主要结论（Induced/Lost 长度差异、promoter/gene density 检验）与全量一致。
+- **eccEvolution 保守性**：方向不变，Oryza 效应变弱：注释匹配标准化均值差 Ath 0.130→0.135、frac_gt_0 差 0.0413→0.0406（基本不变）；Oryza 均值差 0.0222→0.0159、frac_gt_0 差 0.0288→0.0189（仍为正、p<0.05，但幅度约减弱三分之一）；S3 总体中位 PhyloP：Ath 0.5587（背景 0.3966）、Oryza 0.1133（背景 0.1210），与全量模式一致（Oryza 原始总体中位略低于背景、但多引擎/CIRC 等来源中位高于背景，注释匹配后仍为正）。`summary_conservation` 中 conserved 比例总体接近（Ath 0.336%→0.329%，Oryza 0.0442%→0.0440%），但 Solanum 4.22%→2.80%、Lycium 4.60%→3.95% 有所下降。
+- **eccEvolution TE/单倍型/亚基因组/orthogroup（本轮补全）**：TE 组成/富集在 Ath 几乎不变（共享 TE class 的 fold Spearman ρ=0.975，rRNA 仍最高 fold 66.0），Solanum 中度变化（ρ=0.554，rRNA 仍最高 fold 64.7）；TE age 主要方向一致，但显著性/背景受子集影响：Oryza 由 insufficient_n 变为可检验且 ecc 比背景更年轻（median Δ≈−1.50 Myr，p=3.4e-9），Nicotiana 正差异由显著变为不显著（+0.91→+0.19 Myr），Cynodon 转为显著正差异（−0.12→+0.78 Myr），Amaranthus hap1 失去显著性；Solanum/Lycium/Tragopogon/Beta/Artemisia 正、Helianthus/Alopecurus 负、Triticum 不显著的方向不变。单倍型：Amaranthus n_shared 652 不变；Tragopogon S3 仅保留 hap1 1,661/hap2 2,058 个位点，n_shared 由 397 降为 1（S3 覆盖度低导致绝对共享数不可比，“共享少”的定性结论不变）。小麦亚基因组密度排序 D>B>A 不变（全量 160.9/138.8/134.7 vs S3 142.9/122.3/117.5 loci/Mb，unassigned 均 109,505）。orthogroup：有 ecc 关联基因的 OG 由 24,462 降至 22,676，p_adj<0.05 富集 OG 由 440 变为 569（共享 395、全量独有 45、S3 独有 174），说明核心富集有重叠但具体富集 OG 列表对位点集敏感。
+- **eccDiff**：S3 区域覆盖≈100%，仅 CE2/DB 各 1 个区域不重叠，无实质过滤，结论与全量一致；该结果说明 S3 对 eccDiff 的区域过滤不具备区分力，如需严格 S3 位点级差异分析需重建与 S3 对应的 8 样本计数矩阵后重跑 DESeq2。
+- **总体**：S3 子集未改变主要生物学结论方向（注释以基因间区为主、rDNA/rRNA 高开放、TE 抑制开放、ATAC 开放梯度、保守性方向、亚基因组 D 偏好）；**需要显式更新/降级的点**：Solanum/Oryza 启动子开放率表述；S3 下 Ath/Triticum/Oryza de novo motif；Oryza 保守性效应幅度减弱；部分物种 TE age 显著性翻转；Tragopogon 单倍型绝对共享数不可比；orthogroup 富集列表变化；以及 `multi_copy` 类不在 S3 结果中。S3 相关脚本、统计表、图件均已放在各模块 `*_S3` 目录，原始全量结果与官方统计保留。
+
+## 二十三、2026-12-27：最新版数据库全量下游补跑记录
+
+按“只补最新版全量下游、不补 eccDiff gProfiler 与旧引擎 141 图”的要求，完成以下全量补跑并同步本地：
+
+- **eccEvolution**：
+  - 重跑 `26_orthogroup_ecc_loci.py` 与 `25_orthogroup_query_table.py`：`orthogroup_ecc_loci.tsv.gz`（15,327,975 行；15,327,955 唯一 uid）、`orthogroup_ecc_genes.tsv`（231,988 行）、`orthogroup_query_table.tsv`（53,713 行 × 73 列）已更新到 12-27；与当前 dedup 对齐后 15,326,068 个 uid 全部匹配，另有 1,952 个 uid 为 multiseg 片段（FLEd `MulsegFullJunction` 1,457、CircleSeeker `Cecc` 495），对应单独的 `eccDNA_all_engines_multiseg_segments_annotated.tsv.gz`，不在 dedup 合并表中属预期。
+  - 重跑 `01_plot.R`：`out/figures/` 下 45 个非保守性图件（15 组）已按 12-25 新表重出并同步本地。
+  - 修正全量 `full_Ath/full_Oryza` PhyloP `report.txt` 被 S3 文本覆盖的问题（报告已恢复为全量 1,579,102 / 17,190,943 loci 版本；S3 报告拆为独立文件）。
+  - 补跑全量 phastcons / GERP 原始轨道：`full_Ath_phastcons`（1,579,102 loci）、`full_Oryza_phastcons`（17,190,943 loci）、`full_Oryza_gerp`（17,190,943 loci）已重算并更新 `length_bin_stats.tsv`；旧轨道目录备份为 `*_pre20261227`。
+  - 以新全量背景（Ath 250k、Oryza 600k 抽样，HOMER 重注释）重跑 `19_annotation_matched.py`、`22_length_bin_stats.py`、`03/06/07/08/09/10/23` 及 `02_plot_conservation_pilot.R`：`phastcons/{full_Ath,full_Oryza,annotation_matched_Ath,annotation_matched_Oryza,combined_bars,wholegenome_box,ggpubr_three_forms}` 和 `gerp/{full_Oryza,annotation_matched_Oryza,combined_bars,wholegenome_box,ggpubr_three_forms}` 图件全部重出；`combined_le1Mb` 由新全量 PhyloP 的 Chr1 ≤1Mb 子集重建并重绘；全量 PhyloP 的 `full_Ath/full_Oryza` density/BarSig/source_box 也已更新；相关图件均已同步本地 `03 整合草稿/eccEvolution/figures/conservation/`。
+  - `intron_supplement` 6 图与相关统计已于 12-27 下午按新全量位点重做（见下）。
+- **12-27 下午补充记录（intron / orthogroup / ATAC insert_size / S3 TE-EDTA）**：
+  - **intron_supplement 全量更新**：用 raw63 GTF + 新全量 1,579,102（Ath）/17,190,943（Oryza）位点重新跑 HOMER raw63 观测注释；按 score 分别对 Ath 250k、Oryza 600k 背景样本重跑 HOMER raw63（`work/conservation_matched_merged/{Ath,Ath_phastcons,Oryza,Oryza_pcgerp}/bg.homer.raw63.txt`）；更新脚本 `02 萃取/eccDatabase/scripts/s3_subset/24_intron_supplement_full.py` 后重跑 `intron_supplement_stats.tsv`、`intron_category_proportions.tsv`、`intron_supplement_plot_data.tsv.gz` 及 `11_intron_supplement.R`，6 张 intron 图全部为 12-27 新版并同步本地。
+  - **eccEvolution orthogroup 本地旧图清理**：`02 萃取/eccEvolution/out/figures/` 下原先残留的 12-14 旧版 orthogroup 及其他非保守性图件已用 12-27 新图覆盖，和 `03 整合草稿/eccEvolution/figures/` 一致；全量/S3 orthogroup 5 张表与 15 个图件均已核对为最新版。
+  - **eccATAC insert_size 图件**：全量与 S3 的 4 物种及跨物种 `insert_size`（15 个文件/套，含 png/svg/pdf）均齐全；另将全量 69 个 ATAC 图件复制到 cmnode `eccATAC/out/figures/` 与本地 `02 萃取/eccATAC/out/figures/`，满足出图目录约定。
+  - **eccAnnotation S3 TE/EDTA 图件**：S3 之前缺 10 组 TE/EDTA 图；重算 S3 7 物种主导 TE class（`work/te_atac_S3/dom`，Ath 887,801 / Oryza 6,829,868 等）与 Ath EDTA class，在 `eccATAC_S3` 上重跑 `09/10/13/14`，用 `11/12/15` 重出 10 组共 30 个图件到 `03 整合草稿/eccAnnotation/figures_S3/`（S3 图件共 30 组 png，现仅缺 `repeat_class_composition`，该图所需 repeat_class 统计表在 S3 stats 中未生成）。
+- **eccATAC**：用当前全量矩阵与 insert stats 重跑 `01_plot.R`（4 物种）与 `04_combined_plots.R`；原来 14 组旧图（Oryza/Solanum/Triticum 的 profile/heatmap/insert_size、Ath insert_size、跨物种 insert_size）已全部重出，`03 整合草稿/eccATAC/figures/` 23 组图件均为最新全量版本。
+- **eccAnnotation**：TE/EDTA 10 组旧图全部重出：重算 7 个有 RepeatMasker 物种的新全量主导 TE class（`work/te_atac/dom`），在 cmnode 全量 ATAC 上重跑 `09/10` TE-ATAC 断点 profile/统计（3 物种），重跑 EDTA `13/14/15`（拟南芥新全量 1,579,102 位点）；重出 `te_class_composition_*`、`te_class_atac_breakpoint_*`、`edta_te_class_*` 共 10 组图件，`figures/` 中已无 12-17/18 旧图。
+- 剩余未补项（按要求保留）：eccDiff 阶段 12 gProfiler、eccDiff 旧引擎 141 张依赖 `work/data/old` 的图件。
+
+
