@@ -1,4 +1,4 @@
-# nf-core/circdna: Citations
+# eccdnaPipline (nf-core/circdna fork): Citations
 
 ## [nf-core](https://pubmed.ncbi.nlm.nih.gov/32055031/)
 
@@ -62,6 +62,50 @@
 
 - [Circexplorer2](https://circexplorer2.readthedocs.io/en/latest/)
   > Zhang XO, Dong R, Zhang Y, Zhang JL, Luo Z, Zhang J, Chen LL, Yang L. Diverse alternative back-splicing and alternative splicing landscape of circular RNAs. Genome Res. 2016 Sep;26(9):1277-87. doi: 10.1101/gr.202895.115. Epub 2016 Jun 30. PMID: 27365365; PMCID: PMC5052039.
+
+## Tools added in this fork
+
+- [find_circ](https://github.com/marvin-jens/find_circ)
+
+  > Memczak S, Jens M, Elefsinioti A, et al. Circular RNAs are a large class of animal RNAs with regulatory potency. Nature. 2013;495(7441):333-338. doi: 10.1038/nature11928.
+
+- [Minimap2](https://github.com/lh3/minimap2)
+
+  > Li H. Minimap2: pairwise alignment for nucleotide sequences. Bioinformatics. 2018 Sep 15;34(18):3094-3100. doi: 10.1093/bioinformatics/bty191.
+
+- [Flye](https://github.com/fenderglass/Flye)
+
+  > Kolmogorov M, Yuan J, Lin Y, Pevzner PA. Assembly of long, error-prone reads using repeat graphs. Nat Biotechnol. 2019 May;37(5):540-546. doi: 10.1038/s41587-019-0072-8.
+
+- [Mosdepth](https://github.com/brentp/mosdepth)
+
+  > Pedersen BS, Quinlan AR. Mosdepth: quick coverage calculation for genomes and exomes. Bioinformatics. 2018 Mar 1;34(5):867-868. doi: 10.1093/bioinformatics/btx699.
+
+- [NanoPlot / NanoPack](https://github.com/wdecoster/NanoPlot)
+
+  > De Coster W, D'Hert S, Schultz DT, Cruts M, Van Broeckhoven C. NanoPack: visualizing and processing long-read sequencing data. Bioinformatics. 2018 Aug 1;34(15):2666-2669. doi: 10.1093/bioinformatics/bty149.
+
+- [Bowtie2](https://github.com/BenLangmead/bowtie2)
+
+  > Langmead B, Salzberg SL. Fast gapped-read alignment with Bowtie 2. Nat Methods. 2012 Mar 4;9(4):357-359. doi: 10.1038/nmeth.1923.
+
+- [TideHunter](https://github.com/yangao07/TideHunter)
+- [Genrich](https://github.com/jsh58/Genrich)
+- [CD-HIT / cd-hit-est](https://github.com/weizhongli/cdhit)
+- [ECCsplorer](https://github.com/Schmidtlinn/ECCsplorer)
+- [RepeatExplorer2](https://repeatexplorer2.plantcentromere.com/)
+- [segemehl / haarz](https://www.bioinf.uni-leipzig.de/Software/segemehl/)
+- [ecc_finder](https://github.com/ueda0413/ECC_finder)
+- [CReSIL](https://gitlab.com/visanu/cresil)
+- [FLED](https://github.com/ejbs-lab/fled)
+- [CircleSeeker](https://github.com/YaoxinBio/CircleSeeker)
+- [CIDER-Seq2](https://github.com/devang-mehta/ciderseq2)
+- [PBCCS / LIMA](https://github.com/PacificBiosciences/pbbioconda)
+- [Pychopper](https://github.com/epi2me-labs/pychopper)
+- [Chopper](https://github.com/wdecoster/chopper)
+- [BEDTools](https://github.com/arq5x/bedtools2)
+
+  > Quinlan AR, Hall IM. BEDTools: a flexible suite of utilities for comparing genomic features. Bioinformatics. 2010 Mar 15;26(6):841-842. doi: 10.1093/bioinformatics/btq033.
 
 ## Software packaging/containerisation tools
 

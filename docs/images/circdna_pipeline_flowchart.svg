@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="962.0880000000001" viewBox="0 0 1560 962.0880000000001">
+<defs>
+<marker id="arrow4a5568" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/></marker>
+<marker id="arrow2b6cb0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2b6cb0"/></marker>
+<marker id="arrow2f855a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2f855a"/></marker>
+<marker id="arrowb7791f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b7791f"/></marker>
+</defs>
+<rect x="0" y="0" width="1560" height="962.0880000000001" fill="#ffffff"/>
+<text x="780.0" y="42.0" font-size="22" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">eccdnaPipline — nf-core/circdna fork (v4.7.10, master)</text>
+<text x="780.0" y="68.0" font-size="12.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Row-level routing per samplesheet: platform × assay × datatype × pair × concatemer × read_type   |   short-read (Illumina) and long-read (PacBio / ONT) in one table</text>
+<rect x="150" y="92" width="520" height="62.0" rx="7" ry="7" fill="#eef3fb" stroke="#3b6ea8" stroke-width="1.4"/>
+<text x="410.0" y="112.5" font-size="12.5" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">samplesheet.csv  (short / long / mixed)</text>
+<text x="410.0" y="130.8" font-size="10.2" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">sample, fastq_1, fastq_2, input_bam, entrypoint, platform, assay,</text>
+<text x="410.0" y="144.2" font-size="10.2" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">datatype, pair, concatemer, read_type, enrichment</text>
+<rect x="860" y="92" width="550" height="62.0" rx="7" ry="7" fill="#eef3fb" stroke="#3b6ea8" stroke-width="1.4"/>
+<text x="1135.0" y="112.5" font-size="12.5" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">INPUT_CHECK  (bin/check_samplesheet.py)</text>
+<text x="1135.0" y="130.8" font-size="10.2" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">validates columns &amp; assay×datatype combinations; splits rows into</text>
+<text x="1135.0" y="144.2" font-size="10.2" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">reads_short [illumina, default] and reads_long [pacbio | ont]</text>
+<polyline points="670.0,123.0 856.0,123.0" fill="none" stroke="#3b6ea8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow3b6ea8)"/>
+<polyline points="1135.0,154.0 1135.0,180.0" fill="none" stroke="#2b6cb0" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1135.0,180.0 396.0,180.0 396.0,192.0" fill="none" stroke="#2b6cb0" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow2b6cb0)"/>
+<polyline points="1135.0,180.0 1164.0,180.0 1164.0,192.0" fill="none" stroke="#2f855a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow2f855a)"/>
+<rect x="24" y="196" width="744" height="647.0780000000001" rx="12" fill="#f7fafc" stroke="#2b6cb0" stroke-width="1.6" stroke-dasharray="5,4"/>
+<rect x="792" y="196" width="744" height="647.0780000000001" rx="12" fill="#f7fafc" stroke="#2f855a" stroke-width="1.6" stroke-dasharray="5,4"/>
+<text x="38" y="222.0" font-size="15" font-weight="bold" fill="#2b6cb0" text-anchor="start" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Short-read path  (platform = illumina)</text>
+<rect x="64" y="238" width="664" height="48.4" rx="7" ry="7" fill="#ffffff" stroke="#4a5568" stroke-width="1.4"/>
+<text x="396.0" y="257.5" font-size="11.5" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">FASTQ: CAT_FASTQ (merge lanes) → FASTQC → TRIMGALORE → BWA_INDEX → BWA_MEM</text>
+<text x="396.0" y="274.4" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">BAM input: SAMTOOLS_SORT directly (no re-alignment) · skip_qc / skip_trimming / --bwa_index</text>
+<rect x="104" y="310.35" width="584" height="76.5" rx="7" ry="7" fill="#ffffff" stroke="#4a5568" stroke-width="1.4"/>
+<text x="396.0" y="330.9" font-size="12.5" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">BAM_PREPROCESSING</text>
+<text x="396.0" y="349.1" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Picard MarkDuplicates (tags 0x400; keep_duplicates = true default)</text>
+<text x="396.0" y="362.3" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">SAMtools sort / index / stats · BAM stats for MultiQC</text>
+<text x="396.0" y="375.5" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">CSI indexing via -c conf/large_genome.config</text>
+<polyline points="396.0,396.8 396.0,418.8" fill="none" stroke="#4a5568" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="396.0,418.8 214.0,418.8 214.0,440.8" fill="none" stroke="#4a5568" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow4a5568)"/>
+<polyline points="396.0,418.8 569.0,418.8 569.0,440.8" fill="none" stroke="#4a5568" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow4a5568)"/>
+<rect x="54" y="444.8" width="320" height="74.5" rx="7" ry="7" fill="#f0fff4" stroke="#2f855a" stroke-width="1.4"/>
+<text x="214.0" y="463.8" font-size="11" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">datatype = gdna (assay = wgs)</text>
+<text x="214.0" y="480.1" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">REFERENCE_MODE</text>
+<text x="214.0" y="493.3" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">MOSDEPTH (--by 1000 --fast-mode)</text>
+<text x="214.0" y="506.5" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">gDNA depth background only</text>
+<rect x="394" y="444.8" width="350" height="74.5" rx="7" ry="7" fill="#fffaf0" stroke="#b7791f" stroke-width="1.4"/>
+<text x="569.0" y="463.8" font-size="11" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">datatype = eccdna (assay = circleseq)</text>
+<text x="569.0" y="480.1" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">MOSDEPTH + ECCDNA_MODE default:</text>
+<text x="569.0" y="493.3" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">CIRCLE_MAP_PIPELINE — ReadExtractor →</text>
+<text x="569.0" y="506.5" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Repeats + Realign (Circle-Map)</text>
+<rect x="64" y="533.3" width="664" height="86.0" rx="7" ry="7" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.4" stroke-dasharray="4,3"/>
+<text x="396.0" y="552.5" font-size="11.2" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">optional  --circle_identifier a,b,...  (comma-separated, eccdna rows only)</text>
+<text x="396.0" y="569.1" font-size="9.6" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Legacy:  circexplorer2 · circle_finder · find_circ · unicycler · ampliconarchitect · circle_map_realign · circle_map_repeats</text>
+<text x="396.0" y="581.8" font-size="9.6" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Black-box:  eccsplorer · ecc_finder_map_sr · ecc_finder_asm_sr · ecc_finder_map_ont · ecc_finder_asm_ont</text>
+<text x="396.0" y="594.5" font-size="9.6" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Slim:  eccsplorer_map_slim · eccsplorer_clu_slim · eccsplorer_all_slim · ecc_finder_map_sr_slim · ecc_finder_asm_sr_slim</text>
+<text x="396.0" y="607.2" font-size="9.6" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">eccsplorer / eccsplorer_clu_slim join eccDNA ↔ gDNA rows by pair</text>
+<rect x="64" y="633.3159999999999" width="664" height="72.2" rx="6" ry="6" fill="#ffffff" stroke="#a0aec0" stroke-width="1.4" stroke-dasharray="3,3"/>
+<text x="396.0" y="652.1" font-size="10.8" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Note</text>
+<text x="396.0" y="668.2" font-size="9.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Legacy callers (CIRCexplorer2, Circle_finder, Circle-Map, find_circ) are candidate recall layers;</text>
+<text x="396.0" y="680.7" font-size="9.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">cross-validate before treating a locus as valid eccDNA. Black-box chains stay selectable</text>
+<text x="396.0" y="693.2" font-size="9.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">via the eccsplorer* / ecc_finder_* identifiers; slim chains are the modular re-implementations.</text>
+<text x="806" y="222.0" font-size="15" font-weight="bold" fill="#2f855a" text-anchor="start" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Long-read path  (platform = pacbio | ont)</text>
+<rect x="832" y="238" width="664" height="63.0" rx="7" ry="7" fill="#ffffff" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1164.0" y="258.5" font-size="12.5" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">LONG_READ_PREPROCESSING</text>
+<text x="1164.0" y="276.8" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">NANOPLOT QC · PacBio: PBCCS (ccs_chunk_size GB chunks) → SAMTOOLS_CAT → LIMA</text>
+<text x="1164.0" y="289.9" font-size="10" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">ONT: PYCHOPPER (--primers) / CHOPPER · entrypoint: cleaned_fastq | raw_fastq | hifi_bam | subreads</text>
+<polyline points="1164.0,311.1 1164.0,333.1" fill="none" stroke="#4a5568" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1164.0,333.1 960.0,333.1 960.0,355.1" fill="none" stroke="#4a5568" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow4a5568)"/>
+<polyline points="1164.0,333.1 1247.0,333.1 1247.0,355.1" fill="none" stroke="#4a5568" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow4a5568)"/>
+<rect x="822" y="359.05" width="276" height="86.3" rx="7" ry="7" fill="#f0fff4" stroke="#2f855a" stroke-width="1.4"/>
+<text x="960.0" y="377.7" font-size="10.6" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">datatype = gdna (assay = wgs)</text>
+<text x="960.0" y="393.4" font-size="9.8" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">LONG_READ_REFERENCE</text>
+<text x="960.0" y="406.3" font-size="9.8" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">minimap2 (read_type preset) →</text>
+<text x="960.0" y="419.2" font-size="9.8" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">sort / index → MOSDEPTH</text>
+<text x="960.0" y="432.1" font-size="9.8" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">background only — never detected</text>
+<rect x="1114" y="359.05" width="400" height="60.6" rx="7" ry="7" fill="#fffaf0" stroke="#b7791f" stroke-width="1.4"/>
+<text x="1314.0" y="378.1" font-size="11" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">datatype = eccdna</text>
+<text x="1314.0" y="394.4" font-size="9.8" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">routed further by assay / concatemer / read_type</text>
+<text x="1314.0" y="407.2" font-size="9.8" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">engines: --long_read_identifier (default cresil,fled,flye,eccfinder)</text>
+<text x="1314.0" y="466.4" font-size="10.8" font-weight="bold" fill="#b7791f" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">assay = rca | enriched  →  detect</text>
+<rect x="1114" y="473.358" width="400" height="57.6" rx="6" ry="6" fill="#edf2f7" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1314.0" y="491.8" font-size="10.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">CReSIL  (ONT only)</text>
+<text x="1314.0" y="507.3" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">trim → identify (+ identify_wgls) → annotate → visualize</text>
+<text x="1314.0" y="519.2" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">[quay.io/bioinfortools/cresil]</text>
+<rect x="1114" y="537.998" width="400" height="45.6" rx="6" ry="6" fill="#edf2f7" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1314.0" y="556.4" font-size="10.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">FLED</text>
+<text x="1314.0" y="571.9" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">OnesegJunction / MulsegFullJunction → .fled_junctions.txt + FASTA</text>
+<rect x="1114" y="590.5780000000001" width="400" height="57.6" rx="6" ry="6" fill="#edf2f7" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1314.0" y="609.0" font-size="10.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Flye</text>
+<text x="1314.0" y="624.5" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">assembly → circular contigs (circ.=Y) →</text>
+<text x="1314.0" y="636.4" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">minimap2 -x asm5 remap → collapse_circle_alignments + QC</text>
+<rect x="1114" y="655.2180000000001" width="400" height="57.6" rx="6" ry="6" fill="#edf2f7" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1314.0" y="673.6" font-size="10.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">ecc_finder ONT slim  (--eccfinder_mode map|asm|both)</text>
+<text x="1314.0" y="689.1" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">map: minimap2 → PAF filter → TideHunter (concatemer) → Genrich → merge</text>
+<text x="1314.0" y="701.0" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">asm: TideHunter → cd-hit-est → remap</text>
+<rect x="1114" y="719.8580000000001" width="400" height="45.6" rx="6" ry="6" fill="#e6fffa" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1314.0" y="738.3" font-size="10.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">assay = rca + concatemer=true + read_type=hifi  →  CircleSeeker</text>
+<text x="1314.0" y="753.8" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">CtcReads-Caller + SplitReads-Caller → Uecc / Mecc / Cecc</text>
+<rect x="1114" y="772.4380000000001" width="400" height="57.6" rx="6" ry="6" fill="#faf5ff" stroke="#4a5568" stroke-width="1.4"/>
+<text x="1314.0" y="790.8" font-size="10.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">assay = ciderseq  →  CIDER-Seq2  (--ciderseq_* params)</text>
+<text x="1314.0" y="806.4" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">separate → align → deconcat → annotate → phase</text>
+<text x="1314.0" y="818.3" font-size="9.0" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">(+ optional cs-eccDNA host screen)</text>
+<rect x="24" y="865.0780000000001" width="1512" height="73.0" rx="9" ry="9" fill="#fffaf0" stroke="#b7791f" stroke-width="1.4"/>
+<text x="780.0" y="884.5" font-size="11.4" font-weight="bold" fill="#1a202c" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Mixed table supported: one row = one platform × assay × datatype; gdna (background) and eccdna (detection) rows run in parallel in a single run</text>
+<text x="780.0" y="901.3" font-size="9.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Long-read: results/long_read/{cresil,fled,flye,flye_minimap2_asm5,circleseeker,ciderseq}/&lt;sample&gt;/ · results/long_read/eccfinder/{map,asm}/&lt;sample&gt;/</text>
+<text x="780.0" y="913.8" font-size="9.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Short-read: results/{circexplorer2,circlefinder,circlemap,find_circ,eccsplorer,eccsplorer_slim,ecc_finder_slim,ampliconsuite}/ · results/mosdepth/&lt;sample&gt;/</text>
+<text x="780.0" y="926.3" font-size="9.5" font-weight="normal" fill="#4a5568" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Global report: MULTIQC + pipeline_info/ (execution_report, execution_timeline, execution_trace, pipeline_dag, software versions, params.json)</text>
+</svg>

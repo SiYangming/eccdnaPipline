@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Documentation refresh to match the actual fork (`README.md`, `docs/usage.md`, `docs/output.md`, `docs/README.md`, `CITATIONS.md`, `AGENTS.md`)**:
+
+  - replaced the upstream short-read-only metromap with a new workflow flowchart covering both the short-read path (Illumina FASTQ/BAM, legacy / black-box / slim identifiers) and the long-read path (PacBio / ONT preprocessing, gDNA background, CReSIL, FLED, Flye + circular-contig remap, ecc_finder ONT slim, CircleSeeker, CIDER-Seq2): `docs/images/circdna_pipeline_flowchart.{svg,png}`;
+  - documented the row-level routing model (`platform × assay × datatype × pair × concatemer × read_type`), mixed samplesheets, new identifiers and profiles;
+  - added output sections for mosdepth, find_circ, ECCsplorer (black-box + slim), ecc_finder (black-box + slim + ONT), CReSIL, FLED, Flye remap, CIDER-Seq2;
+  - added `assets/samplesheet_bam.csv`, citations for newly added tools, and corrected stale maintainer notes in `AGENTS.md` (version, subworkflow/module lists, removed filter/support chain, archived ECC_SCORE layer, single `master` branch).
+
 - **`keep_duplicates=true` stays the default after a caller-level check.** Beta vulgaris `ERR6004146` (42.9% duplicates) was re-called from the existing marked BAM with `0x400` reads removed. CIRCexplorer2 and CircleFinder kept about 96% of calls within 20 bp; the calls that disappeared were mostly support 1. find_circ coordinates were unchanged, including 2 bp and ≥1 Mb intervals. Recorded in `docs/output.md`.
 
 ### Removed

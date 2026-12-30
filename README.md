@@ -1,168 +1,250 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/nf-core-circdna_logo_dark.png">
-    <img alt="nf-core/circdna" src="docs/images/nf-core-circdna_logo_light.png">
+    <img alt="eccdnaPipline" src="docs/images/nf-core-circdna_logo_light.png">
   </picture>
 </h1>
-[![GitHub Actions CI Status](https://github.com/nf-core/circdna/workflows/nf-core%20CI/badge.svg)](https://github.com/nf-core/circdna/actions?query=workflow%3A%22nf-core+CI%22)
-[![GitHub Actions Linting Status](https://github.com/nf-core/circdna/workflows/nf-core%20linting/badge.svg)](https://github.com/nf-core/circdna/actions?query=workflow%3A%22nf-core+linting%22)[![AWS CI](https://img.shields.io/badge/CI%20tests-full%20size-FF9900?labelColor=000000&logo=Amazon%20AWS)](https://nf-co.re/circdna/results)[![Cite with Zenodo](http://img.shields.io/badge/DOI-10.5281/zenodo.8085422?labelColor=000000)](https://doi.org/10.5281/zenodo.8085422)
 
-[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A523.04.0-23aa62.svg)](https://www.nextflow.io/)
+**eccdnaPipline** is a maintained fork of [nf-core/circdna](https://github.com/nf-core/circdna) (pipeline version `4.7.10`, master branch) for the identification of extrachromosomal circular DNA (eccDNA) in eukaryotic — primarily plant — genomes, using both **short-read** (Illumina WGS / Circle-Seq / ATAC-seq) and **long-read** (PacBio HiFi / CLR, Oxford Nanopore) data.
+
+Compared with upstream nf-core/circdna, this fork adds:
+
+- A **row-level routing model**: one samplesheet may mix Illumina, PacBio and ONT rows; each row is routed by `platform × assay × datatype × pair × concatemer × read_type`.
+- A **long-read detection branch** with CReSIL, FLED, Flye (+ circular-contig remap), ecc_finder (slim ONT map/asm), CircleSeeker and CIDER-Seq2.
+- Additional **short-read engines**: `find_circ`, ECCsplorer (black-box and modular slim chains) and ecc_finder (black-box slim and long-read slim chains).
+- A **gDNA background branch** (`datatype=gdna`) that only computes coverage (mosdepth) and is never passed to any detection engine.
+- Production additions: large-genome CSI indexing, incremental caching, and server profiles (`-profile server`).
+
+[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A525.04.8-23aa62.svg)](https://www.nextflow.io/)
 [![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
-[![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
-[![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
-[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A523.04.0-23aa62.svg)](https://www.nextflow.io/)
-[![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?logo=anaconda)](https://docs.conda.io/en/latest/)
-[![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?logo=docker)](https://www.docker.com/)
-[![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg)](https://sylabs.io/docs/)
-[![Launch on Nextflow Tower](https://img.shields.io/badge/Launch%20%F0%9F%9A%80-Nextflow%20Tower-%234256e7)](https://tower.nf/launch?pipeline=https://github.com/nf-core/circdna)
-
-[![Get help on Slack](http://img.shields.io/badge/slack-nf--core%20%23circdna-4A154B?logo=slack)](https://nfcore.slack.com/channels/circdna) [![Follow on Twitter](http://img.shields.io/badge/twitter-%40nf__core-1DA1F2?logo=twitter)](https://twitter.com/nf_core) [![Watch on YouTube](http://img.shields.io/badge/youtube-nf--core-FF0000?logo=youtube)](https://www.youtube.com/c/nf-core)
+[![run with docker](http://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
+[![run with singularity](http://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
 
 ## Introduction
 
-**nf-core/circdna** is a bioinformatics best-practice analysis pipeline for the identification of extrachromosomal circular DNAs (ecDNAs) in eukaryotic cells. The pipeline is able to process WGS, ATAC-seq data or Circle-Seq data generated from short-read sequencing technologies. Depending on the input data and selected analysis branch, nf-core/circdna is able to identify various types of ecDNAs. This includes the detection of smaller ecDNAs, often referred to as eccDNAs or microDNAs, as well as larger ecDNAs that exhibit amplification. These analyses are facilitated through the use of prominent software tools that are widely recognized in the field of ecDNA or circular DNA research.
-
-The pipeline is built using [Nextflow](https://www.nextflow.io), a workflow tool to run tasks across multiple compute infrastructures in a very portable manner. It uses Docker/Singularity containers making installation trivial and results highly reproducible. The [Nextflow DSL2](https://www.nextflow.io/docs/latest/dsl2.html) implementation of this pipeline uses one container per process which makes it much easier to maintain and update software dependencies. Where possible, these processes have been submitted to and installed from [nf-core/modules](https://github.com/nf-core/modules) in order to make them available to all nf-core pipelines, and to everyone within the Nextflow community!
-
-On release, automated continuous integration tests run the pipeline on a full-sized dataset on the AWS cloud infrastructure. This ensures that the pipeline runs on AWS, has sensible resource allocation defaults set to run on real-world datasets, and permits the persistent storage of results to benchmark between pipeline releases and other analysis sources.The results obtained from the full-sized test can be viewed on the [nf-core website](https://nf-co.re/circdna/results).
+The pipeline is built using [Nextflow](https://www.nextflow.io) (DSL2) and runs one container per process. Short-read data are trimmed and aligned with BWA-MEM, marked for duplicates, and passed to one or more circle callers; long-read data are preprocessed (PacBio PBCCS/LIMA or ONT Pychopper/Chopper), then passed to the selected long-read eccDNA engines. Both lanes split `datatype=gdna` background rows from `datatype=eccdna` detection rows, so a single run can produce gDNA coverage background alongside eccDNA calls.
 
 ## Pipeline summary
 
-1. Merge re-sequenced FastQ files ([`cat`](http://www.linfo.org/cat.html))
-2. Read QC ([`FastQC`](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/))
-3. Adapter and quality trimming ([`Trim Galore!`](https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/))
-4. Map reads using BWA-MEM ([`BWA`](https://github.com/lh3/bwa))
-5. Sort and index alignments ([`SAMtools`](https://sourceforge.net/projects/samtools/files/samtools/))
-6. Choice of multiple ecDNA identification routes
-   1. [`Circle-Map ReadExtractor`](https://github.com/iprada/Circle-Map) -> [`Circle-Map Realign`](https://github.com/iprada/Circle-Map)
-   1. [`Circle-Map ReadExtractor`](https://github.com/iprada/Circle-Map) -> [`Circle-Map Repeats`](https://github.com/iprada/Circle-Map)
-   1. [`CIRCexplorer2`](https://circexplorer2.readthedocs.io/en/latest/)
-   1. [`Samblaster`](https://github.com/GregoryFaust/samblaster) -> [`Circle_finder`](https://github.com/pk7zuva/Circle_finder) **Does not use filtered BAM file, specificied with --keep_duplicates false**
-   1. Identification of circular amplicons [`AmpliconArchitect`](https://github.com/jluebeck/AmpliconArchitect)
-   1. De Novo Assembly of ecDNAs [`Unicycler`](https://github.com/rrwick/Unicycler) -> [`Minimap2`](https://github.com/lh3/minimap2)
-7. Present QC for raw reads ([`MultiQC`](http://multiqc.info/))
-8. Optional long-read analysis (PacBio HiFi / ONT, see [usage](https://nf-co.re/circdna/usage))
-   1. Long-read QC ([`NanoPlot`](https://github.com/wdecoster/NanoPlot))
-   1. Long-read eccDNA detection engines, selected via `--long_read_identifier`
-      1. [`CircleSeeker`](https://github.com/leoxqy/CircleSeeker) -> comprehensive eccDNA detection from PacBio HiFi reads (CtcReads-Caller + SplitReads-Caller)
-      1. [`CRESIL`](https://gitlab.com/visanu/cresil) -> eccDNA detection from long reads
-      1. [`FLED`](https://github.com/ejbs-lab/fled) -> eccDNA junction detection
-      1. [`Flye`](https://github.com/fenderglass/Flye) -> long-read assembly
-      1. [`ECC_finder`](https://github.com/ueda0413/ECC_finder) -> eccDNA detection (map/asm modes)
-   1. Candidate filtering by read support, blacklist and repeats ([`bedtools`](https://github.com/arq5x/bedtools))
+1. **Input validation and routing** (`INPUT_CHECK` / `bin/check_samplesheet.py`) — per-row routing by `platform`, `assay`, `datatype`, `pair`, `concatemer`, `read_type`.
+2. **Short-read path** (`platform=illumina`, default)
+   1. Merge lanes/replicates (`CAT_FASTQ`), QC (`FastQC`), adapter/quality trimming (`Trim Galore!`), optional existing BWA index (`--bwa_index`).
+   2. Alignment with `BWA-MEM`, coordinate sort/index, `Picard MarkDuplicates` and SAMtools stats (`BAM_PREPROCESSING`). Duplicates are **kept by default** (`keep_duplicates = true`, flagged `0x400`).
+   3. `datatype=gdna` → `REFERENCE_MODE`: `mosdepth` coverage only.
+   4. `datatype=eccdna` → `ECCDNA_MODE` (default): `mosdepth` + `Circle-Map` (`ReadExtractor` → `Realign` + `Repeats`), plus any identifier selected with `--circle_identifier`:
+      1. Legacy callers: `CIRCexplorer2`, `Circle_finder`, `find_circ`, `Unicycler` (+ `Minimap2`), `AmpliconArchitect` (WGS only).
+      2. Black-box chains: `ECCsplorer` (with/without gDNA control paired by `pair`), `ecc_finder` (map/asm × short-read).
+      3. Slim chains: modular ECCsplorer (`map` / `clu` / `all`) and ecc_finder (`map_sr` / `asm_sr`).
+3. **Long-read path** (`platform=pacbio` or `ont`)
+   1. `LONG_READ_PREPROCESSING`: `NanoPlot` QC; PacBio `PBCCS` (chunked) → `LIMA`, or ONT `Pychopper` / `Chopper`, according to `entrypoint` (`cleaned_fastq`, `raw_fastq`, `hifi_bam`, `subreads`).
+   2. `datatype=gdna` → `LONG_READ_REFERENCE`: `minimap2` → sort/index → `mosdepth` (background only).
+   3. `datatype=eccdna` → engines selected by `--long_read_identifier` (default `cresil,fled,flye,eccfinder`):
+      1. `CReSIL` (ONT only) — trim → identify (or whole-genome WGLS) → annotate → visualize.
+      2. `FLED` — junction event calling (OnesegJunction / MulsegFullJunction).
+      3. `Flye` — assembly, extraction of circular contigs (`circ.=Y`), `minimap2 -x asm5` remap, coordinate collapse and per-sample QC.
+      4. `ecc_finder` ONT slim — `--eccfinder_mode map|asm|both`; map = minimap2 → PAF filter → TideHunter (when `concatemer=true`) → Genrich → merge; asm = TideHunter → cd-hit-est → remap.
+      5. `CircleSeeker` — only for `assay=rca`, `concatemer=true`, `read_type=hifi`.
+      6. `CIDER-Seq2` — only for `assay=ciderseq`; separate → align → deconcat → annotate → phase (+ optional host screen `cs-eccDNA`).
+4. **Reporting**: MultiQC report and `pipeline_info/` (execution report, timeline, trace, DAG, software versions, `params.json`).
 
-## Functionality Overview
-
-A graphical view of the pipeline and its diverse branches can be seen below.
+## Functionality overview
 
 <p align="center">
-<img src="docs/images/circdna_pipeline_metromap.png" alt="nf-core/circdna metromap" width="70%">
+<img src="docs/images/circdna_pipeline_flowchart.png" alt="eccdnaPipline workflow" width="100%">
 </p>
+
+The vector version of the flowchart is available at [`docs/images/circdna_pipeline_flowchart.svg`](docs/images/circdna_pipeline_flowchart.svg).
+
+## Input
+
+### Short-read samplesheet (FASTQ)
+
+```csv
+sample,fastq_1,fastq_2,data_type
+CONTROL_REP1,/path/CONTROL_REP1_R1.fastq.gz,/path/CONTROL_REP1_R2.fastq.gz,eccDNA
+CONTROL_gDNA,/path/CONTROL_gDNA_R1.fastq.gz,/path/CONTROL_gDNA_R2.fastq.gz,gDNA
+```
+
+- Required columns: `sample`, `fastq_1`, `fastq_2`; optional: `lane`, `data_type` (or `datatype`), `platform`, `protocol`, `assay`, `pair`, `read_type`, `enrichment`.
+- `data_type` accepts `eccDNA` / `gDNA` (case-insensitive). `datatype` defaults to `eccdna`.
+- `pair` links an eccDNA row to its gDNA control row for ECCsplorer control analysis and `eccsplorer_clu_slim`.
+
+### Short-read samplesheet (BAM)
+
+```csv
+sample,bam
+SAMPLE_A,/path/SAMPLE_A.bam
+```
+
+BAM input skips trimming/alignment and is sorted directly (`SAMTOOLS_SORT`).
+
+### Long-read / mixed samplesheet
+
+Long-read rows (and mixed tables) carry per-row routing columns. See `samplesheets/circdna_tgs_clean.csv`, `samplesheets/circdna_representative.csv` and the per-species `samplesheets/circdnalr_{Species}_long_read.csv`.
+
+```csv
+sample,fastq_1,fastq_2,input_bam,entrypoint,platform,assay,datatype,pair,concatemer,read_type,enrichment
+SAMPLE_RCA,/path/SAMPLE_RCA.fastq.gz,,,cleaned_fastq,ont,rca,eccdna,STUDY1,true,ont,circleseq
+SAMPLE_WGS,/path/SAMPLE_WGS.fastq.gz,,,cleaned_fastq,pacbio,wgs,gdna,STUDY1,false,hifi,none
+SAMPLE_CIDER,/path/SAMPLE_CIDER.fastq.gz,,,cleaned_fastq,pacbio,ciderseq,eccdna,STUDY2,false,clr,ciderseq
+SAMPLE_ILLUMINA,/path/SAMPLE_R1.fastq.gz,/path/SAMPLE_R2.fastq.gz,,,illumina,circleseq,eccdna,STUDY3,false,pe,circleseq
+```
+
+| Field        | Values                                                                   | Role                                                                     |
+| ------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `platform`   | `illumina` / `pacbio` / `ont`                                            | Preprocessing chain (per row; mixed tables allowed)                      |
+| `assay`      | `wgs` / `circleseq` / `rca` / `ciderseq` / `enriched`                    | Experimental type → engine set                                           |
+| `datatype`   | `gdna` / `eccdna`                                                        | Background (coverage only) vs detection                                  |
+| `pair`       | string, nullable                                                         | Study grouping key (ECCsplorer control pairing, clu joins)               |
+| `concatemer` | `true` / `false`                                                         | Long-read RCA concatemer switch (TideHunter); only valid for `assay=rca` |
+| `read_type`  | `hifi` / `clr` / `ont` / `pe` / `se`                                     | minimap2 preset / Flye mode (`clr` must be written explicitly)           |
+| `enrichment` | `none` / `circleseq` / `mobilome` / `ciderseq` / `t7` / `exov` / `other` | Annotation only, never routed on                                         |
+| `entrypoint` | `cleaned_fastq` / `raw_fastq` / `hifi_bam` / `subreads`                  | Long-read input entry point                                              |
+
+Routing rules (validated both in `check_samplesheet.py` and in the workflow):
+
+- Short-read defaults: `datatype=gdna → assay=wgs`; `datatype=eccdna → assay=circleseq`. Allowed: `wgs+gdna`, `circleseq+eccdna`.
+- Long-read: `wgs` requires `datatype=gdna`; `rca`, `enriched`, `ciderseq` require `datatype=eccdna`. `assay` is mandatory on long-read rows (or backfilled with `--assay`).
+- `concatemer=true` is rejected unless `assay=rca`.
 
 ## Usage
 
 > [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/usage/installation) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/usage/introduction#how-to-run-a-pipeline) with `-profile test` before running the workflow on actual data.
+>
+> `--input_format FASTQ` (or `BAM`) is mandatory (uppercase). The reference is provided with `--fasta` or `--genome` (genome entries are defined in `conf/server.config` for the plant species and in `conf/igenomes.config`).
 
-First, prepare a samplesheet with your input data that looks as follows:
-
-`samplesheet.csv`:
-
-`FASTQ` input data:
-
-```csv
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-```
-
-`BAM` input data:
-
-```csv
-sample,bam
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.bam
-```
-
-Each row represents a pair of fastq files (paired end) or a single bam file generated from paired-end reads.
-
-Now, you can run the pipeline using:
+### Short-read eccDNA detection
 
 ```bash
-   nextflow run nf-core/circdna --input samplesheet.csv --outdir <OUTDIR> --genome GRCh38 -profile <docker/singularity/podman/shifter/charliecloud/conda/institute> --circle_identifier <CIRCLE_IDENTIFIER> --input_format <"FASTQ"/"BAM">
-```
-
-> [!WARNING]
-> For species with reference sequences longer than the BAI index coordinate limit (~512 Mb per chromosome), `samtools index` will fail with `Numerical result out of range`. Such large-genome runs **must** append `-c conf/large_genome.config` to enable CSI indexing, e.g. `-profile server -c conf/large_genome.config`. Known affected: `Triticum_aestivum` (小麦), `Cryptomeria_japonica` (日本柳杉), `Tragopogon_porrifolius` hap1 (婆罗门参).
-
-### Test AmpliconSuite-Pipeline with a test data-set
-
-To test the correct installation of the pipeline and the use of AmpliconArchitect inside the [AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline), a small WGS data set is uploaded to [AWS](https://aws.amazon.com/) and can be downloaded and used with the parameter `-profile test_AA_local`. You just need to specify your local paths to the `aa_data_repo` and the `mosek_license_dir`. See [AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline) for information about the data repository and the Mosek license. To note, the Mosek license file needs to be named `mosek.lic` inside the `mosek_license_dir`.
-
-You can test the pipeline using:
-
-```bash
-   nextflow run nf-core/circdna -profile test_AA_local,<docker/singularity/podman/shifter/charliecloud/conda/institute> --outdir <OUTDIR> --aa_data_repo <path/to/aa_data_repo/> --mosek_license_dir <path/to/mosek_license_directory/>
-```
-
-## Available ecDNA identifiers
-
-Please specify the parameter `circle_identifier` depending on the pipeline branch used for circular DNA identifaction. Please note that some branches/software are only tested with specific NGS data sets.
-
-### Identification of putative ecDNA junctions with ATAC-seq or Circle-seq data
-
-> `circle_finder` uses [Circle_finder](https://github.com/pk7zuva/Circle_finder) > `circexplorer2` uses [CIRCexplorer2](https://circexplorer2.readthedocs.io/en/latest/) > `circle_map_realign` uses [Circle-Map Realign](https://github.com/iprada/Circle-Map) > `circle_map_repeats` uses [Circle-Map Repeats](https://github.com/iprada/Circle-Map) for the identification of repetetive ecDNA
-
-### Identification of amplified ecDNAs with WGS data
-
-> `ampliconarchitect` uses [AmpliconArchitect](https://github.com/jluebeck/AmpliconArchitect) inside the [AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline)
-
-### De novo assembly of ecDNAs with Circle-seq data
-
-> `unicycler` uses [Unicycler](https://github.com/rrwick/Unicycler) for de novo assembly of ecDNAs and [Minimap2](https://github.com/lh3/minimap2) for accurate mapping of the identified circular sequences.
-
-### Long-read eccDNA detection (PacBio HiFi / ONT) and mixed tables
-
-Long-read samplesheets carry per-row routing columns: `platform,assay,datatype,pair,concatemer,read_type,enrichment`.
-`assay` is required for long-read rows (`wgs|rca|ciderseq|enriched`) — `wgs` rows are long-read WGS **background** (minimap2 + mosdepth only, never detected). `concatemer=false` (linearized RCA / T7 debranching) skips TideHunter. `read_type=clr` must be written explicitly for PacBio RS / non-HiFi Sequel.
-
-`samplesheet_long_read.csv`:
-
-```csv
-sample,fastq_1,fastq_2,input_bam,entrypoint,platform,assay,datatype,pair,concatemer,read_type,enrichment
-SAMPLE_RCA,SAMPLE.fastq.gz,,,cleaned_fastq,ont,rca,eccdna,STUDY1,true,ont,circleseq
-SAMPLE_WGS,SAMPLE.fastq.gz,,,cleaned_fastq,pacbio,wgs,gdna,STUDY1,false,hifi,none
-SAMPLE_CIDER,SAMPLE.fastq.gz,,,cleaned_fastq,pacbio,ciderseq,eccdna,STUDY2,false,clr,ciderseq
-```
-
-One table may mix Illumina Circle-seq + PacBio WGS + ONT RCA + CIDER-seq: each row is routed on its own `platform × assay × datatype` (see `samplesheets/circdna_representative.csv` for a full 31-sample representative set derived from `samplesheets/metadata.csv` via `bin/metadata_to_samplesheet.py`).
-
-```bash
-nextflow run nf-core/circdna --input samplesheet_long_read.csv --outdir <OUTDIR> \
-    --fasta <reference.fa> --input_format FASTQ \
-    --protocol pacbio --entrypoint cleaned_fastq \
-    --long_read_identifier cresil,fled,flye,eccfinder \
+nextflow run main.nf \
+    --input samplesheets/circdna_representative.csv \
+    --input_format FASTQ \
+    --fasta reference.fa \
+    --outdir results \
+    --circle_identifier circexplorer2,circle_finder,circle_map_realign,circle_map_repeats \
     -profile docker
 ```
 
-`circleseeker` runs only for `assay=rca + concatemer=true + read_type=hifi` samples; `ciderseq` requires `--ciderseq_config` and its databases.
+`--circle_identifier` is optional; without it, eccDNA rows run `ECCDNA_MODE` (BAM preprocessing + mosdepth + Circle-Map). Multiple identifiers are comma-separated.
 
-> [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_;
-> see [docs](https://nf-co.re/usage/configuration#custom-configuration-files).
+### Long-read detection and mixed tables
 
-For more details and further functionality, please refer to the [usage documentation](https://nf-co.re/circdna/usage) and the [parameter documentation](https://nf-co.re/circdna/parameters).
+```bash
+nextflow run main.nf \
+    --input samplesheets/circdnalr_Arabidopsis_thaliana_long_read.csv \
+    --input_format FASTQ \
+    --fasta reference.fa \
+    --outdir results \
+    --long_read_identifier cresil,fled,flye,eccfinder \
+    --eccfinder_mode map \
+    -profile server
+```
+
+- `circleseeker` runs only for `assay=rca + concatemer=true + read_type=hifi` rows.
+- `ciderseq` requires `--ciderseq_config`, `--ciderseq_blastdb`, `--ciderseq_align_targets` and `--ciderseq_protein_db` (optional `--ciderseq_host_genome`).
+- For a long-read WGS-only background table, set `--long_read_identifier ''`.
+
+### Large genomes (chromosomes > ~512 Mb)
+
+`bwa` / `samtools` BAI indexing fails above ~512 Mb per chromosome (e.g. wheat, Cryptomeria, Alopecurus, Tragopogon hap1). Add:
+
+```bash
+-c conf/large_genome.config
+```
+
+This sets `params.use_csi_index = true` and makes every `SAMTOOLS_INDEX` emit CSI indexes.
+
+### Representative test profiles
+
+| Profile                                               | Purpose                                                                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `test` / `test_full`                                  | CI / full-size tests                                                                                        |
+| `test_local` / `test_local_gdna` / `test_bam_local`   | Small local short-read, gDNA-only and BAM-input tests                                                       |
+| `test_nanopore_lr` / `test_pacbio_lr` / `test_lr_wgs` | Long-read tests (ONT / PacBio / long-read WGS background)                                                   |
+| `test_mixed_sr` / `test_mixed_assay`                  | Mixed-platform samplesheet tests                                                                            |
+| `test_ciderseq_local`                                 | CIDER-Seq2 local test                                                                                       |
+| `test_AA` / `test_AA_local`                           | AmpliconArchitect tests (requires `--aa_data_repo` and `--mosek_license_dir`)                               |
+| `server`                                              | Production profile: server genomes, `circle_identifier` defaults, keeps all intermediates, `cleanup = true` |
+
+## Available eccDNA identifiers
+
+### Short-read legacy callers (`--circle_identifier`)
+
+| Identifier           | Tool / subworkflow                       | Notes                                                 |
+| -------------------- | ---------------------------------------- | ----------------------------------------------------- |
+| `circexplorer2`      | CIRCexplorer2 (`CIRCEXPLORER2_PARSE`)    | Originally for circRNA; recall layer                  |
+| `circle_map_realign` | Circle-Map Realign                       | Junction calls with realignment                       |
+| `circle_map_repeats` | Circle-Map Repeats                       | Repetitive / multi-mapping eccDNA                     |
+| `circle_finder`      | Circle-Finder (`CIRCLE_FINDER_PIPELINE`) | Uses a different BAM path (split/discordant reads)    |
+| `find_circ`          | find_circ (`FIND_CIRC_PIPELINE`)         | `--noncanonical`, CIRCULAR rows only                  |
+| `unicycler`          | Unicycler + Minimap2                     | De novo assembly of circular sequences (FASTQ only)   |
+| `ampliconarchitect`  | AmpliconSuite / CNVkit                   | WGS only; requires Mosek license and `--aa_data_repo` |
+
+### Short-read black-box and slim chains (`--circle_identifier`)
+
+| Identifier                                                            | Subworkflow                                                                | Notes                                                                    |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `eccsplorer`                                                          | `ECCSPLORER_PIPELINE`                                                      | Black-box ECCsplorer; pairs `pair`-matched gDNA controls                 |
+| `ecc_finder_map_sr` / `ecc_finder_asm_sr`                             | `ECC_FINDER_PIPELINE`                                                      | Black-box ecc_finder map/asm for short reads                             |
+| `ecc_finder_map_ont` / `ecc_finder_asm_ont`                           | `ECC_FINDER_PIPELINE`                                                      | Black-box ecc_finder map/asm for long reads                              |
+| `eccsplorer_map_slim` / `eccsplorer_clu_slim` / `eccsplorer_all_slim` | `ECCSPLORER_SLIM_PIPELINE` / `ECCSPLORER_CLU_SLIM` / `ECCSPLORER_ALL_SLIM` | Modular segemehl + haarz, RepeatExplorer2 clu, and comparative all modes |
+| `ecc_finder_map_sr_slim` / `ecc_finder_asm_sr_slim`                   | `ECC_FINDER_SLIM_PIPELINE`                                                 | Modular Genrich + TideHunter + merge_score / Unicycler asm               |
+| `ecc_finder_map_ont_slim` / `ecc_finder_asm_ont_slim`                 | `ECC_FINDER_ONT_SLIM`                                                      | Long-read rows only (short-read callers exit with an error)              |
+
+### Long-read engines (`--long_read_identifier`)
+
+| Identifier     | Engine              | Notes                                                               |
+| -------------- | ------------------- | ------------------------------------------------------------------- |
+| `cresil`       | CReSIL              | ONT only (`assay=rca` or `enriched` rows)                           |
+| `fled`         | FLED                | Junction events + FASTA                                             |
+| `flye`         | Flye                | Assembly + circular-contig `minimap2 -x asm5` remap + collapse + QC |
+| `eccfinder`    | ecc_finder ONT slim | `--eccfinder_mode map` (default), `asm`, or `both`                  |
+| `circleseeker` | CircleSeeker        | Only `assay=rca + concatemer=true + read_type=hifi`                 |
+| `ciderseq`     | CIDER-Seq2          | Only `assay=ciderseq`; requires `--ciderseq_*` parameters           |
+
+## Key parameters
+
+| Parameter                              | Default                      | Description                                                                  |
+| -------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------- |
+| `--input`                              | —                            | Samplesheet (FASTQ / BAM / mixed)                                            |
+| `--input_format`                       | —                            | `FASTQ` or `BAM` (uppercase)                                                 |
+| `--mode`                               | `eccdna`                     | `eccdna` or `reference` (used only to backfill `datatype` when rows omit it) |
+| `--fasta` / `--genome`                 | —                            | Reference FASTA / configured genome name                                     |
+| `--circle_identifier`                  | `null`                       | Comma-separated short-read identifiers                                       |
+| `--long_read_identifier`               | `cresil,fled,flye,eccfinder` | Comma-separated long-read engines                                            |
+| `--eccfinder_mode`                     | `map`                        | `map`, `asm` or `both`                                                       |
+| `--assay`                              | `null`                       | Fallback `assay` for long-read rows without an `assay` value                 |
+| `--entrypoint`                         | `cleaned_fastq`              | Default long-read entry point                                                |
+| `--protocol`                           | `short_read`                 | Legacy platform fallback when a row has no `platform` column                 |
+| `--keep_duplicates`                    | `true`                       | Keep Picard-flagged duplicates for downstream callers                        |
+| `--use_csi_index`                      | `false`                      | CSI indexing (set by `conf/large_genome.config`)                             |
+| `--save_long_read_intermediate`        | `false`                      | Publish long-read preprocessing/mapping intermediates                        |
+| `--remap_min_mapq` / `--remap_max_gap` | `20` / `100`                 | Collapse parameters for assembled-circle remapping                           |
+| `--ccs_chunk_size`                     | `2`                          | PacBio PBCCS chunk size (GB)                                                 |
+
+Full parameter documentation: see [`docs/usage.md`](docs/usage.md) and the schema-driven help (`nextflow run main.nf --help`).
 
 ## Pipeline output
 
-To see the results of an example test run with a full size dataset refer to the [results](https://nf-co.re/circdna/results) tab on the nf-core website pipeline page.
-For more details about the output files and reports, please refer to the
-[output documentation](https://nf-co.re/circdna/output).
+Outputs are described in detail in [`docs/output.md`](docs/output.md). In short:
+
+- Short-read: `results/circexplorer2/`, `results/circlefinder/`, `results/circlemap/{readextractor,repeats,realign}/`, `results/find_circ/`, `results/unicycler/`, `results/ampliconsuite/`, `results/eccsplorer/`, `results/eccsplorer_slim/`, `results/ecc_finder_slim/`, `results/mosdepth/<sample>/`
+- Long-read: `results/long_read/{cresil,fled,flye,flye_minimap2_asm5,circleseeker,ciderseq}/<sample>/`, `results/long_read/eccfinder/{map,asm}/<sample>/` (black-box ecc_finder), `results/ecc_finder_slim/ont/` (slim ONT ecc_finder), `results/long_read/reference/minimap2/` (WGS background), `results/long_read/qc/nanoplot/<sample>/`
+- Common: `results/reports/`, `results/multiqc/`, `results/pipeline_info/`
+
+## Documentation
+
+- [docs/usage.md](docs/usage.md) — samplesheet formats, routing model, identifiers, parameters, profiles.
+- [docs/output.md](docs/output.md) — output files and directories per engine.
+- [SERVER_RUN_GUIDE.md](SERVER_RUN_GUIDE.md) — production commands on the server (`PlanteccDNADB` species tables, screen usage, long-read batch runs).
+- [AGENTS.md](AGENTS.md) — pipeline architecture and change-management rules for maintainers.
+- [CHANGELOG.md](CHANGELOG.md) / [CHANGES&FIX](CHANGES&FIX) — version history and per-change notes.
 
 ## Credits
 
-nf-core/circdna was originally written by [Daniel Schreyer](https://github.com/DSchreyer), University of Glasgow, Institute of Cancer Sciences, Peter Bailey Lab.
+nf-core/circdna was originally written by [Daniel Schreyer](https://github.com/DSchreyer), University of Glasgow, Institute of Cancer Sciences, Peter Bailey Lab. The fork `eccdnaPipline` is maintained by [SiYangming](https://github.com/SiYangming).
 
-We thank the following people for their extensive assistance in the development of this pipeline:
+We thank the following people for their extensive assistance in the development of the upstream pipeline:
 
 - Sébastian Guizard: Review and Discussion of Pipeline
 - Alex Peltzer: Code Review
@@ -170,17 +252,11 @@ We thank the following people for their extensive assistance in the development 
 - nf-core community: Answering all nextflow and nf-core related questions
 - Peter Bailey: Discussion of Software and Pipeline Architecture
 
-This pipeline has been developed by Daniel Schreyer as part of the PRECODE project. PRECODE received funding from the European Union’s Horizon 2020 Research and Innovation Program under the Marie Skłodowska-Curie grant agreement No 861196.
-
-## Contributions and Support
-
-If you would like to contribute to this pipeline, please see the [contributing guidelines](.github/CONTRIBUTING.md).
-
-For further information or help, don't hesitate to get in touch on the [Slack `#circdna` channel](https://nfcore.slack.com/channels/circdna) (you can join with [this invite](https://nf-co.re/join/slack)).
+This pipeline has been developed by Daniel Schreyer as part of the PRECODE project. PRECODE received funding from the European Union's Horizon 2020 Research and Innovation Program under the Marie Skłodowska-Curie grant agreement No 861196.
 
 ## Citations
 
-If you use nf-core/circdna for your analysis, please cite it using the following doi: [10.5281/zenodo.6685250](https://doi.org/10.5281/zenodo.6685250)
+If you use the upstream nf-core/circdna pipeline, please cite it using the following DOI: [10.5281/zenodo.6685250](https://doi.org/10.5281/zenodo.6685250).
 
 An extensive list of references for the tools used by the pipeline can be found in the [`CITATIONS.md`](CITATIONS.md) file.
 
