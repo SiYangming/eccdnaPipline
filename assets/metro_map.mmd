@@ -16,27 +16,32 @@
 
 %%metro line: lr_gdna | Long-read gDNA (WGS) | #8e44ad
 
-%%metro legend: tr
+%%metro legend: bl
 
 %%metro compact_offsets: true
 
-%%metro section_x_gap: 70
+%%metro font_scale: 1.4
 
-%%metro grid: lr_prep | 1,0
+%%metro stroke_scale: 1.5
 
-%%metro grid: lr_ecc | 2,0
+%%metro section_x_gap: 80
 
-%%metro grid: input | 0,2
-
-%%metro grid: sr_prep | 1,1
-
-%%metro grid: sr_ecc | 2,1
-
-%%metro grid: reporting | 3,2
-
-%%metro grid: gdna_lr | 3,0
 
 %%metro off_track: samplesheet, ref
+
+%%metro grid: input | 0,0
+
+%%metro grid: sr_prep | 1,0
+
+%%metro grid: sr_ecc | 2,0
+
+%%metro grid: reporting | 3,0
+
+%%metro grid: lr_prep | 1,1
+
+%%metro grid: lr_ecc | 2,1
+
+%%metro grid: gdna_lr | 3,1
 
 graph LR
 
@@ -82,11 +87,11 @@ graph LR
 
         picard -->|sr_gdna| mosdepth_sr
 
-        mosdepth_sr -->|sr_gdna| manta
-
         mosdepth_sr -->|sr_gdna| cnvkit
 
         mosdepth_sr -->|sr_gdna| bcftools
+
+        mosdepth_sr -->|sr_gdna| manta
 
     end
 
@@ -213,21 +218,21 @@ graph LR
 
     %% short-read eccDNA
 
-    picard -->|sr_ecc| circle_map
+    samtools -->|sr_ecc| circle_map
 
-    picard -->|sr_ecc| circexplorer2
+    samtools -->|sr_ecc| circexplorer2
 
-    picard -->|sr_ecc| circle_finder
+    samtools -->|sr_ecc| circle_finder
 
-    picard -->|sr_ecc| find_circ
+    samtools -->|sr_ecc| find_circ
 
-    picard -->|sr_ecc| unicycler
+    samtools -->|sr_ecc| unicycler
 
-    picard -->|sr_ecc| ampliconarchitect
+    samtools -->|sr_ecc| ampliconarchitect
 
-    picard -->|sr_ecc| eccsplorer
+    samtools -->|sr_ecc| eccsplorer
 
-    picard -->|sr_ecc| ecc_finder_sr
+    samtools -->|sr_ecc| ecc_finder_sr
 
     %% long-read eccDNA
 
