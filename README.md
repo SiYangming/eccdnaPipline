@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/nf-core-circdna_logo_dark.png">
-    <img alt="eccdnaPipline" src="docs/images/nf-core-circdna_logo_light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/eccdnaPipline_logo_dark.png">
+    <img alt="eccdnaPipline" src="docs/images/eccdnaPipline_logo_light.png">
   </picture>
 </h1>
 
