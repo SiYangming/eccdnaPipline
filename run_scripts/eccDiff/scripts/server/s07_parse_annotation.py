@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # s10_parse_annotation.py —— 汇总 eccAnnotation 最新 HOMER 注释到唯一位点
-import csv, gzip, re, sys
+import csv, gzip, re, sys, os
 from collections import Counter, defaultdict
 
-IN = "/home/siyangming/_archive/eccAnnotation_old_20261224/out/Oryza_sativa_annotated.tsv.gz"
+IN = os.environ.get(
+    "ECCANNO_MERGED",
+    "/home/siyangming/PlanteccDNADB/eccAnnotation/out/eccDNA_all_engines_dedup_annotated.tsv.gz")
 OUT = "/home/siyangming/PlanteccDNADB/eccDiff/work/_eccDiff_stage/enrich/locus_annotation_new.tsv"
 
 import pandas as pd
@@ -18,6 +20,8 @@ with gzip.open(IN, "rt") as fh:
     ix = {h: i for i, h in enumerate(hdr)}
     for row in rd:
         try:
+            if "species" in ix and row[ix["species"]].strip() != "Oryza sativa":
+                continue
             key = (row[ix["chrom"]], int(row[ix["start"]]), int(row[ix["end"]]))
         except Exception:
             continue
