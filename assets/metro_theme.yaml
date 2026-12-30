@@ -1,0 +1,9 @@
+name: eccdna
+section_label_font_size: 20
+section_badge_font_size: 22
+section_badge_fill: "#2f855a"
+section_badge_text_color: "#ffffff"
+light:
+  section_label_color: "#222222"
+dark:
+  section_label_color: "#f0f0f0"
