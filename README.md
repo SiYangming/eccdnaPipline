@@ -12,7 +12,8 @@ Key features:
 - A **row-level routing model**: one samplesheet may mix Illumina, PacBio and ONT rows; each row is routed by `platform × assay × datatype × pair × concatemer × read_type`.
 - A **long-read detection branch** with CReSIL, FLED, Flye (+ circular-contig remap), ecc_finder (slim ONT map/asm), CircleSeeker and CIDER-Seq2.
 - Additional **short-read engines**: `find_circ`, ECCsplorer (black-box and modular slim chains) and ecc_finder (black-box slim and long-read slim chains).
-- A **gDNA background branch** (`datatype=gdna`) that only computes coverage (mosdepth) and is never passed to any detection engine.
+- A **gDNA variant analysis branch** (`datatype=gdna`): coverage (`mosdepth`) plus SV / CNV / SNV calls — short-read `Manta` + `CNVkit` + `bcftools`, long-read `Sniffles` + `CNVpytor` + `Clair3`. gDNA rows never enter any eccDNA detection engine.
+- Downstream analysis scripts in [`run_scripts/`](run_scripts) (eccAnnotation, eccATAC, eccDatabase, eccDiff, eccEvolution).
 - Production additions: large-genome CSI indexing, incremental caching, and server profiles (`-profile server`).
 
 [![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A525.04.8-23aa62.svg)](https://www.nextflow.io/)
@@ -22,7 +23,7 @@ Key features:
 
 ## Introduction
 
-The pipeline is built using [Nextflow](https://www.nextflow.io) (DSL2) and runs one container per process. Short-read data are trimmed and aligned with BWA-MEM, marked for duplicates, and passed to one or more circle callers; long-read data are preprocessed (PacBio PBCCS/LIMA or ONT Pychopper/Chopper), then passed to the selected long-read eccDNA engines. Both lanes split `datatype=gdna` background rows from `datatype=eccdna` detection rows, so a single run can produce gDNA coverage background alongside eccDNA calls.
+The pipeline is built using [Nextflow](https://www.nextflow.io) (DSL2) and runs one container per process. Short-read data are trimmed and aligned with BWA-MEM, marked for duplicates, and passed to one or more circle callers; long-read data are preprocessed (PacBio PBCCS/LIMA or ONT Pychopper/Chopper), then passed to the selected long-read eccDNA engines. Both lanes split `datatype=gdna` background rows from `datatype=eccdna` detection rows: gDNA rows run coverage and variant analysis (SV / CNV / SNV), while eccDNA rows run detection engines. A single run can therefore produce eccDNA calls and gDNA variant calls in parallel.
 
 ## Pipeline summary
 
@@ -30,14 +31,14 @@ The pipeline is built using [Nextflow](https://www.nextflow.io) (DSL2) and runs 
 2. **Short-read path** (`platform=illumina`, default)
    1. Merge lanes/replicates (`CAT_FASTQ`), QC (`FastQC`), adapter/quality trimming (`Trim Galore!`), optional existing BWA index (`--bwa_index`).
    2. Alignment with `BWA-MEM`, coordinate sort/index, `Picard MarkDuplicates` and SAMtools stats (`BAM_PREPROCESSING`). Duplicates are **kept by default** (`keep_duplicates = true`, flagged `0x400`).
-   3. `datatype=gdna` → `REFERENCE_MODE`: `mosdepth` coverage only.
+   3. `datatype=gdna` → `REFERENCE_MODE` + `GDNA_ANALYSIS`: `mosdepth` coverage + `Manta` (SV) + `CNVkit` (CNV) + `bcftools` (SNV/Indel).
    4. `datatype=eccdna` → `ECCDNA_MODE` (default): `mosdepth` + `Circle-Map` (`ReadExtractor` → `Realign` + `Repeats`), plus any identifier selected with `--circle_identifier`:
       1. Legacy callers: `CIRCexplorer2`, `Circle_finder`, `find_circ`, `Unicycler` (+ `Minimap2`), `AmpliconArchitect` (WGS only).
       2. Black-box chains: `ECCsplorer` (with/without gDNA control paired by `pair`), `ecc_finder` (map/asm × short-read).
       3. Slim chains: modular ECCsplorer (`map` / `clu` / `all`) and ecc_finder (`map_sr` / `asm_sr`).
 3. **Long-read path** (`platform=pacbio` or `ont`)
    1. `LONG_READ_PREPROCESSING`: `NanoPlot` QC; PacBio `PBCCS` (chunked) → `LIMA`, or ONT `Pychopper` / `Chopper`, according to `entrypoint` (`cleaned_fastq`, `raw_fastq`, `hifi_bam`, `subreads`).
-   2. `datatype=gdna` → `LONG_READ_REFERENCE`: `minimap2` → sort/index → `mosdepth` (background only).
+   2. `datatype=gdna` → `LONG_READ_REFERENCE` + `GDNA_ANALYSIS`: `minimap2` → sort/index → `mosdepth` coverage + `Sniffles` (SV) + `CNVpytor` (CNV) + `Clair3` (SNV/Indel).
    3. `datatype=eccdna` → engines selected by `--long_read_identifier` (default `cresil,fled,flye,eccfinder`):
       1. `CReSIL` (ONT only) — trim → identify (or whole-genome WGLS) → annotate → visualize.
       2. `FLED` — junction event calling (OnesegJunction / MulsegFullJunction).
@@ -50,10 +51,13 @@ The pipeline is built using [Nextflow](https://www.nextflow.io) (DSL2) and runs 
 ## Functionality overview
 
 <p align="center">
-<img src="docs/images/circdna_pipeline_flowchart.png" alt="eccdnaPipline workflow" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/metro_map_dark.png">
+    <img alt="eccdnaPipline workflow" src="docs/images/metro_map_light.png" width="100%">
+  </picture>
 </p>
 
-The vector version of the flowchart is available at [`docs/images/circdna_pipeline_flowchart.svg`](docs/images/circdna_pipeline_flowchart.svg).
+The flowchart is an [nf-metro](https://github.com/seqeralabs/nf-metro) metro map (the nf-core workflow schematic style): each software is one station, and coloured lines separate the four analysis routes — short-read eccDNA, long-read eccDNA, short-read gDNA variants and long-read gDNA variants. The editable source is [`assets/metro_map.mmd`](assets/metro_map.mmd); the vector output is [`docs/images/metro_map.svg`](docs/images/metro_map.svg) (also declared via `manifest.diagram` in `nextflow.config`).
 
 ## Input
 
@@ -65,7 +69,7 @@ CONTROL_REP1,/path/CONTROL_REP1_R1.fastq.gz,/path/CONTROL_REP1_R2.fastq.gz,eccDN
 CONTROL_gDNA,/path/CONTROL_gDNA_R1.fastq.gz,/path/CONTROL_gDNA_R2.fastq.gz,gDNA
 ```
 
-- Required columns: `sample`, `fastq_1`, `fastq_2`; optional: `lane`, `data_type` (or `datatype`), `platform`, `protocol`, `assay`, `pair`, `read_type`, `enrichment`.
+- Required columns: `sample`, `fastq_1`, `fastq_2`; optional: `lane`, `data_type` (or `datatype`), `platform`, `protocol`, `assay`, `pair`, `read_type`, `enrichment`, `eccsplorer_role` (`treatment` / `control`, used with `--eccsplorer_control_from_eccdna`).
 - `data_type` accepts `eccDNA` / `gDNA` (case-insensitive). `datatype` defaults to `eccdna`.
 - `pair` links an eccDNA row to its gDNA control row for ECCsplorer control analysis and `eccsplorer_clu_slim`.
 
@@ -221,6 +225,10 @@ This sets `params.use_csi_index = true` and makes every `SAMTOOLS_INDEX` emit CS
 | `--save_long_read_intermediate`        | `false`                      | Publish long-read preprocessing/mapping intermediates                        |
 | `--remap_min_mapq` / `--remap_max_gap` | `20` / `100`                 | Collapse parameters for assembled-circle remapping                           |
 | `--ccs_chunk_size`                     | `2`                          | PacBio PBCCS chunk size (GB)                                                 |
+| `--gdna_cnvpytor_bins`                 | `1000`                       | CNVpytor bin size for long-read gDNA CNV analysis                            |
+| `--clair3_model`                       | `r941_prom_sup_g5014`        | Clair3 model name for long-read gDNA SNV/Indel calling                       |
+| `--eccsplorer_control_from_eccdna`     | `false`                      | Use `datatype=eccdna` rows with `eccsplorer_role=control` as controls        |
+| `--ciderseq_align_method`              | `minimap2`                   | CIDER-Seq2 align backend: `minimap2`, `blastn`, `muscle`                     |
 
 Full parameter documentation: see [`docs/usage.md`](docs/usage.md) and the schema-driven help (`nextflow run main.nf --help`).
 
@@ -230,7 +238,21 @@ Outputs are described in detail in [`docs/output.md`](docs/output.md). In short:
 
 - Short-read: `results/circexplorer2/`, `results/circlefinder/`, `results/circlemap/{readextractor,repeats,realign}/`, `results/find_circ/`, `results/unicycler/`, `results/ampliconsuite/`, `results/eccsplorer/`, `results/eccsplorer_slim/`, `results/ecc_finder_slim/`, `results/mosdepth/<sample>/`
 - Long-read: `results/long_read/{cresil,fled,flye,flye_minimap2_asm5,circleseeker,ciderseq}/<sample>/`, `results/long_read/eccfinder/{map,asm}/<sample>/` (black-box ecc_finder), `results/ecc_finder_slim/ont/` (slim ONT ecc_finder), `results/long_read/reference/minimap2/` (WGS background), `results/long_read/qc/nanoplot/<sample>/`
+- gDNA variant analysis: `results/gdna/{manta,cnvkit,bcftools}/<sample>/` (short-read) and `results/gdna/{sniffles,cnvpytor,clair3}/<sample>/` (long-read)
 - Common: `results/reports/`, `results/multiqc/`, `results/pipeline_info/`
+
+## Downstream analysis scripts
+
+[`run_scripts/`](run_scripts) contains the standalone downstream analyses that consume pipeline outputs (they are not Nextflow processes):
+
+| Directory                                                        | Purpose                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `run_scripts/eccAnnotation/`                                     | Merge annotations for eccDNA loci (genes, TEs, conservation, ATAC, etc.)             |
+| `run_scripts/eccATAC/`                                           | ATAC-seq signal at eccDNA breakpoints                                                |
+| `run_scripts/eccDatabase/`                                       | Cross-engine locus tables and subsetting scripts                                     |
+| `run_scripts/eccDiff/`                                           | Differential eccDNA analysis                                                         |
+| `run_scripts/eccEvolution/`                                      | Cross-species eco-evolutionary analysis (orthogroups, synteny, TE age, conservation) |
+| `run_scripts/build_cnn.sh`, `build_data_repos.sh`, `run_aa_*.sh` | Helper scripts for CNVkit reference, AmpliconArchitect data repos and AA runs        |
 
 ## Documentation
 

@@ -10,13 +10,13 @@
 
 How a row is routed (see [Routing model](#routing-model)):
 
-| `platform`       | `assay`            | `datatype` | What runs                                                                          |
-| ---------------- | ------------------ | ---------- | ---------------------------------------------------------------------------------- |
-| `illumina`       | `wgs`              | `gdna`     | BWA alignment → `REFERENCE_MODE` (mosdepth coverage only)                          |
-| `illumina`       | `circleseq`        | `eccdna`   | `ECCDNA_MODE` (Circle-Map + mosdepth) + any `--circle_identifier`                  |
-| `pacbio` / `ont` | `wgs`              | `gdna`     | Long-read preprocessing → `LONG_READ_REFERENCE` (minimap2 + mosdepth)              |
-| `pacbio` / `ont` | `rca` / `enriched` | `eccdna`   | Long-read preprocessing → engines from `--long_read_identifier`                    |
-| `pacbio` / `ont` | `ciderseq`         | `eccdna`   | Long-read preprocessing → CIDER-Seq2 (when `ciderseq` in `--long_read_identifier`) |
+| `platform`       | `assay`            | `datatype` | What runs                                                                                                                     |
+| ---------------- | ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `illumina`       | `wgs`              | `gdna`     | BWA alignment → `REFERENCE_MODE` + `GDNA_ANALYSIS` (mosdepth; Manta SV, CNVkit CNV, bcftools SNV)                             |
+| `illumina`       | `circleseq`        | `eccdna`   | `ECCDNA_MODE` (Circle-Map + mosdepth) + any `--circle_identifier`                                                             |
+| `pacbio` / `ont` | `wgs`              | `gdna`     | Long-read preprocessing → `LONG_READ_REFERENCE` + `GDNA_ANALYSIS` (minimap2, mosdepth; Sniffles SV, CNVpytor CNV, Clair3 SNV) |
+| `pacbio` / `ont` | `rca` / `enriched` | `eccdna`   | Long-read preprocessing → engines from `--long_read_identifier`                                                               |
+| `pacbio` / `ont` | `ciderseq`         | `eccdna`   | Long-read preprocessing → CIDER-Seq2 (when `ciderseq` in `--long_read_identifier`)                                            |
 
 > Tools such as `circle_map_realign`, `circle_map_repeats`, `circle_finder`, `circexplorer2` and `find_circ` work best with ATAC-seq or Circle-Seq data. `ampliconarchitect` requires WGS data. The pipeline is recommended for Circle-Seq or WGS data; use ATAC-seq with caution due to false positives.
 
@@ -39,18 +39,19 @@ circdna_2,circdna_2_R1.fastq.gz,circdna_2_R2.fastq.gz,eccDNA
 control_gDNA,control_gDNA_R1.fastq.gz,control_gDNA_R2.fastq.gz,gDNA
 ```
 
-| Column                      | Required | Description                                                                                 |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `sample`                    | yes      | Sample identifier. Spaces are converted to underscores (`_`).                               |
-| `fastq_1`                   | yes      | Full path to R1 FASTQ (gzipped, `.fastq.gz` / `.fq.gz`).                                    |
-| `fastq_2`                   | —        | Full path to R2 FASTQ (paired-end); leave empty for single-end.                             |
-| `data_type` (or `datatype`) | —        | `eccDNA` / `gDNA` (case-insensitive); defaults to `eccdna`.                                 |
-| `lane`                      | —        | Lane/replicate identifier (merged via `CAT_FASTQ`).                                         |
-| `platform`                  | —        | `illumina` (default for short-read rows).                                                   |
-| `assay`                     | —        | Defaults: `gdna → wgs`, `eccdna → circleseq`.                                               |
-| `pair`                      | —        | Study/control pairing key used by ECCsplorer (eccDNA ↔ gDNA).                              |
-| `read_type`                 | —        | `pe` (default when `fastq_2` present) or `se`.                                              |
-| `enrichment`                | —        | `none` / `circleseq` / `mobilome` / `ciderseq` / `t7` / `exov` / `other` (annotation only). |
+| Column                      | Required | Description                                                                                        |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `sample`                    | yes      | Sample identifier. Spaces are converted to underscores (`_`).                                      |
+| `fastq_1`                   | yes      | Full path to R1 FASTQ (gzipped, `.fastq.gz` / `.fq.gz`).                                           |
+| `fastq_2`                   | —        | Full path to R2 FASTQ (paired-end); leave empty for single-end.                                    |
+| `data_type` (or `datatype`) | —        | `eccDNA` / `gDNA` (case-insensitive); defaults to `eccdna`.                                        |
+| `lane`                      | —        | Lane/replicate identifier (merged via `CAT_FASTQ`).                                                |
+| `platform`                  | —        | `illumina` (default for short-read rows).                                                          |
+| `assay`                     | —        | Defaults: `gdna → wgs`, `eccdna → circleseq`.                                                      |
+| `pair`                      | —        | Study/control pairing key used by ECCsplorer (eccDNA ↔ gDNA).                                     |
+| `read_type`                 | —        | `pe` (default when `fastq_2` present) or `se`.                                                     |
+| `enrichment`                | —        | `none` / `circleseq` / `mobilome` / `ciderseq` / `t7` / `exov` / `other` (annotation only).        |
+| `eccsplorer_role`           | —        | `treatment` / `control`; used with `--eccsplorer_control_from_eccdna` for clu/all control pairing. |
 
 An example is provided in [assets/samplesheet.csv](../assets/samplesheet.csv).
 
@@ -207,24 +208,35 @@ nextflow run main.nf \
     -profile docker
 ```
 
-File paths inside the config are re-resolved by basename inside `--ciderseq_blastdb` / `--ciderseq_align_targets` / `--ciderseq_protein_db`. Each of the five steps is an independent Nextflow process and can be resumed separately. Results go to `results/long_read/ciderseq/<SAMPLE>/{separate,align,deconcat,annotate,phase}/`. With `--ciderseq_host_genome`, deconcatenated monomers are also screened against the host genome with `cs-eccDNA.py` (`results/long_read/ciderseq/<SAMPLE>/eccdna/`).
+`--ciderseq_align_method` selects the align backend (`minimap2` default, `blastn`, or `muscle`). File paths inside the config are re-resolved by basename inside `--ciderseq_blastdb` / `--ciderseq_align_targets` / `--ciderseq_protein_db`. Each of the five steps is an independent Nextflow process and can be resumed separately. Results go to `results/long_read/ciderseq/<SAMPLE>/{separate,align,deconcat,annotate,phase}/`. With `--ciderseq_host_genome`, deconcatenated monomers are also screened against the host genome with `cs-eccDNA.py` (`results/long_read/ciderseq/<SAMPLE>/eccdna/`).
 
 ### Short-read identifiers
 
-| Group     | Identifier                                                            | Tool / subworkflow                                                                                    |
-| --------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Legacy    | `circexplorer2`                                                       | CIRCexplorer2 parse                                                                                   |
-| Legacy    | `circle_map_realign` / `circle_map_repeats`                           | Circle-Map realign / repeats                                                                          |
-| Legacy    | `circle_finder`                                                       | Circle-Finder                                                                                         |
-| Legacy    | `find_circ`                                                           | find_circ (`--noncanonical`, CIRCULAR rows only)                                                      |
-| Legacy    | `unicycler`                                                           | Unicycler + Minimap2 (FASTQ only)                                                                     |
-| Legacy    | `ampliconarchitect`                                                   | AmpliconSuite / CNVkit (WGS only; needs `--mosek_license_dir`, `--aa_data_repo`, `--reference_build`) |
-| Black-box | `eccsplorer`                                                          | ECCsplorer; gDNA control paired by `pair`                                                             |
-| Black-box | `ecc_finder_map_sr` / `ecc_finder_asm_sr`                             | ecc_finder map/asm for short reads                                                                    |
-| Black-box | `ecc_finder_map_ont` / `ecc_finder_asm_ont`                           | ecc_finder map/asm for long reads                                                                     |
-| Slim      | `eccsplorer_map_slim` / `eccsplorer_clu_slim` / `eccsplorer_all_slim` | Modular ECCsplorer (segemehl+haarz / RepeatExplorer2 clu / comparative all)                           |
-| Slim      | `ecc_finder_map_sr_slim` / `ecc_finder_asm_sr_slim`                   | Modular ecc_finder short-read chain                                                                   |
-| Slim      | `ecc_finder_map_ont_slim` / `ecc_finder_asm_ont_slim`                 | Long-read rows only (short-read run exits with an error)                                              |
+| Group     | Identifier                                                            | Tool / subworkflow                                                                                                                                                                                         |
+| --------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Legacy    | `circexplorer2`                                                       | CIRCexplorer2 parse                                                                                                                                                                                        |
+| Legacy    | `circle_map_realign` / `circle_map_repeats`                           | Circle-Map realign / repeats                                                                                                                                                                               |
+| Legacy    | `circle_finder`                                                       | Circle-Finder                                                                                                                                                                                              |
+| Legacy    | `find_circ`                                                           | find_circ (`--noncanonical`, CIRCULAR rows only)                                                                                                                                                           |
+| Legacy    | `unicycler`                                                           | Unicycler + Minimap2 (FASTQ only)                                                                                                                                                                          |
+| Legacy    | `ampliconarchitect`                                                   | AmpliconSuite / CNVkit (WGS only; needs `--mosek_license_dir`, `--aa_data_repo`, `--reference_build`; `--reference_build` can be any directory name under `--aa_data_repo`, e.g. a custom plant reference) |
+| Black-box | `eccsplorer`                                                          | ECCsplorer; gDNA control paired by `pair`                                                                                                                                                                  |
+| Black-box | `ecc_finder_map_sr` / `ecc_finder_asm_sr`                             | ecc_finder map/asm for short reads                                                                                                                                                                         |
+| Black-box | `ecc_finder_map_ont` / `ecc_finder_asm_ont`                           | ecc_finder map/asm for long reads                                                                                                                                                                          |
+| Slim      | `eccsplorer_map_slim` / `eccsplorer_clu_slim` / `eccsplorer_all_slim` | Modular ECCsplorer (segemehl+haarz / RepeatExplorer2 clu / comparative all)                                                                                                                                |
+| Slim      | `ecc_finder_map_sr_slim` / `ecc_finder_asm_sr_slim`                   | Modular ecc_finder short-read chain                                                                                                                                                                        |
+| Slim      | `ecc_finder_map_ont_slim` / `ecc_finder_asm_ont_slim`                 | Long-read rows only (short-read run exits with an error)                                                                                                                                                   |
+
+### gDNA variant analysis
+
+Rows with `datatype=gdna` never enter eccDNA detection engines. In addition to `mosdepth` coverage they run `GDNA_ANALYSIS`:
+
+| Platform         | SV                         | CNV                                                                                                       | SNV / Indel                          |
+| ---------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `illumina`       | `Manta` (`MANTA_GERMLINE`) | `CNVkit` (`--method wgs`, flat reference)                                                                 | `bcftools mpileup` + `bcftools call` |
+| `pacbio` / `ont` | `Sniffles`                 | `CNVpytor` (`importreaddepth → histogram → partition → callcnvs → view`, bin size `--gdna_cnvpytor_bins`) | `Clair3` (model `--clair3_model`)    |
+
+Outputs are written under `results/gdna/<tool>/<sample>/` (see [output.md](output.md#gdna-variant-analysis)).
 
 ### Large genomes (chromosomes > ~512 Mb)
 
@@ -278,6 +290,10 @@ This sets `params.use_csi_index = true` and overrides every `SAMTOOLS_INDEX` ins
 | `--keep_duplicates`                                                                                                                                                                                                                                            | `true`                       | Keep duplicates (`0x400`) for downstream callers; set `false` to pass `samtools view -F 0x0400` output. |
 | `--use_csi_index`                                                                                                                                                                                                                                              | `false`                      | CSI indexing (enabled by `conf/large_genome.config`).                                                   |
 | `--remap_min_mapq` / `--remap_max_gap`                                                                                                                                                                                                                         | `20` / `100`                 | `collapse_circle_alignments.py` parameters for assembled-circle remapping.                              |
+| `--gdna_cnvpytor_bins`                                                                                                                                                                                                                                         | `1000`                       | CNVpytor bin size for long-read gDNA CNV analysis.                                                      |
+| `--clair3_model`                                                                                                                                                                                                                                               | `r941_prom_sup_g5014`        | Clair3 model name for long-read gDNA SNV/Indel calling.                                                 |
+| `--eccsplorer_control_from_eccdna`                                                                                                                                                                                                                             | `false`                      | Take clu/all controls from `datatype=eccdna` rows with `eccsplorer_role=control` (paired by `pair`).    |
+| `--ciderseq_align_method`                                                                                                                                                                                                                                      | `minimap2`                   | CIDER-Seq2 align backend: `minimap2`, `blastn`, `muscle`.                                               |
 | `--repeat_gff`                                                                                                                                                                                                                                                 | `null`                       | Reference repeat annotation (optional).                                                                 |
 | `--save_long_read_intermediate`                                                                                                                                                                                                                                | `false`                      | Publish long-read preprocessing / mapping intermediates.                                                |
 | `--save_reference` / `--save_trimmed` / `--save_merged_fastq` / `--save_markduplicates_bam` / `--save_sorted_bam` / `--save_circle_map_intermediate` / `--save_circle_finder_intermediate` / `--save_find_circ_intermediate` / `--save_unicycler_intermediate` | `false`                      | Intermediate-output switches (all `true` in `-profile server`).                                         |

@@ -20,6 +20,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes d
 - [Samtools](#samtools) - Sorting, indexing, filtering & stats generation of BAM file
 - [MarkDuplicates](#mark-duplicates) - Duplicate tagging / filtering
 - [Mosdepth](#mosdepth) - Coverage tracks for gDNA background and eccDNA samples
+- [gDNA variant analysis](#gdna-variant-analysis) - SV / CNV / SNV calling on gDNA rows (Manta, CNVkit, bcftools, Sniffles, CNVpytor, Clair3)
 - [MultiQC](#multiqc) - Aggregate report describing results and QC from the whole pipeline
 - [Pipeline information](#pipeline-information) - Report metrics generated during the workflow execution
 - Short-read detection branches:
@@ -176,22 +177,25 @@ Duplicate removal therefore lowers junction support and drops a few percent of s
 
 </details>
 
-## gDNA branches
+## gDNA variant analysis
 
-### Branch: `gdna`（gDNA 独立分析）
+gDNA rows (`datatype=gdna`) never enter any eccDNA detection engine. They run coverage (`mosdepth`) plus SV / CNV / SNV calls through `GDNA_ANALYSIS`:
 
-gDNA 样本（`datatype=gdna`）不走任何 eccDNA 检出引擎，仅运行背景测序深度与变异检出：
+- **Short-read gDNA (`illumina`, `assay=wgs`)** — `Manta` (SV), `CNVkit` (CNV, flat reference), `bcftools` (SNV/Indel).
+- **Long-read gDNA (`pacbio` / `ont`, `assay=wgs`)** — `Sniffles` (SV), `CNVpytor` (CNV), `Clair3` (SNV/Indel).
+
+### Output files
 
 **Output directory: `results/gdna/`**
 
-- `mosdepth/[SAMPLE]/` — 上游 `REFERENCE_MODE`（短读）/`LONG_READ_REFERENCE`（长读）产出的 regions.bed.gz / summary / global dist
-- `manta/[SAMPLE]/` — `*.diploid_sv.vcf.gz`（短读 SV，`MANTA_GERMLINE`）
-- `cnvkit/[SAMPLE]/` — `*.cnn` / `*.cnr` / `*.cns`（短读 CNV，`CNVKIT_BATCH` + `CNVKIT_SEGMENT`，无对照 flat reference）
-- `bcftools/[SAMPLE]/` — `*.vcf.gz`（短读 SNV/Indel，`BCFTOOLS_MPILEUP` + `BCFTOOLS_CALL`）
-- `sniffles/[SAMPLE]/` — `*.vcf.gz`（长读 SV，`SNIFFLES`）
-- `cnvpytor/[SAMPLE]/` — `*.pytor` 与 `*_<bin>.vcf`（长读 CNV，`CNVPYTOR_IMPORTREADDEPTH → HISTOGRAM → PARTITION → CALLCNVS → VIEW`）
-- `clair3/[SAMPLE]/` — `*merge_output.vcf.gz`（长读 SNV/Indel，`CLAIR3`）
-- `joint/[PAIR]/` — `*.gdna_background_class.tsv`、`*.sv_breakpoint_match.tsv`、`*.microhomology.tsv`、`*.fold_enrichment.tsv`（需 `--run_gdna_joint` 且提供 `--gdna_joint_ecc_bed`）
+- `manta/[SAMPLE]/` — `*.diploid_sv.vcf.gz` (short-read SV, `MANTA_GERMLINE`)
+- `cnvkit/[SAMPLE]/` — `*.cnn` / `*.cnr` / `*.cns` (short-read CNV, `CNVKIT_BATCH` + `CNVKIT_SEGMENT`, `--method wgs`)
+- `bcftools/[SAMPLE]/` — `*.vcf.gz` (short-read SNV/Indel, `BCFTOOLS_MPILEUP` + `BCFTOOLS_CALL`)
+- `sniffles/[SAMPLE]/` — `*.vcf.gz` (long-read SV, `SNIFFLES`)
+- `cnvpytor/[SAMPLE]/` — `*.pytor` and `*_<bin>.vcf` (long-read CNV, `CNVPYTOR_IMPORTREADDEPTH → HISTOGRAM → PARTITION → CALLCNVS → VIEW`)
+- `clair3/[SAMPLE]/` — `*merge_output.vcf.gz` (long-read SNV/Indel, `CLAIR3`)
+
+Coverage tracks for the same gDNA samples are written to `results/mosdepth/[SAMPLE]/` (`REFERENCE_MODE` for short reads, `LONG_READ_REFERENCE` for long reads).
 
 ## Short-read branches
 

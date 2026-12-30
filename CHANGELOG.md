@@ -29,11 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Metro-map flowchart rebuilt with nf-metro (nf-core workflow schematic style) and gDNA analysis documented**: `assets/metro_map.mmd` now describes every software as one station, with four coloured omics lines (short-read eccDNA, long-read eccDNA, short-read gDNA variants, long-read gDNA variants); rendered to `docs/images/metro_map.svg` + `metro_map_{light,dark}.png` and declared via `manifest.diagram` in `nextflow.config`. README/usage/output/AGENTS/CITATIONS updated for the merged `gdna` branch (`GDNA_ANALYSIS`: Manta, CNVkit, bcftools; Sniffles, CNVpytor, Clair3), new parameters (`gdna_cnvpytor_bins`, `clair3_model`, `eccsplorer_control_from_eccdna`, `ciderseq_align_method`), `eccsplorer_role` sample column, custom AmpliconArchitect references and `run_scripts/` downstream analyses.
+
 - **Documentation refresh to match the actual pipeline (`README.md`, `docs/usage.md`, `docs/output.md`, `docs/README.md`, `CITATIONS.md`, `AGENTS.md`)**:
 
   - repositioned `eccdnaPipline` as an independent pipeline (removed "nf-core/circdna fork" wording from README, docs, citations and the flowchart subtitle; upstream origin is kept in the Credits section);
 
-  - replaced the upstream short-read-only metromap with a new metro-map style workflow flowchart (assets in `docs/images/circdna_pipeline_flowchart.{svg,png}`) covering both the short-read path (Illumina FASTQ/BAM, legacy / black-box / slim identifiers) and the long-read path (PacBio / ONT preprocessing, gDNA background, CReSIL, FLED, Flye + circular-contig remap, ecc_finder ONT slim, CircleSeeker, CIDER-Seq2);
+  - replaced the upstream short-read-only metromap with a new nf-metro style workflow flowchart (source `assets/metro_map.mmd`, output `docs/images/metro_map.svg` / `metro_map_{light,dark}.png`) covering both the short-read path (Illumina FASTQ/BAM, legacy / black-box / slim identifiers) and the long-read path (PacBio / ONT preprocessing, gDNA background, CReSIL, FLED, Flye + circular-contig remap, ecc_finder ONT slim, CircleSeeker, CIDER-Seq2);
   - documented the row-level routing model (`platform × assay × datatype × pair × concatemer × read_type`), mixed samplesheets, new identifiers and profiles;
   - added output sections for mosdepth, find_circ, ECCsplorer (black-box + slim), ecc_finder (black-box + slim + ONT), CReSIL, FLED, Flye remap, CIDER-Seq2;
   - added `assets/samplesheet_bam.csv`, citations for newly added tools, and corrected stale maintainer notes in `AGENTS.md` (version, subworkflow/module lists, removed filter/support chain, archived ECC_SCORE layer, single `master` branch).

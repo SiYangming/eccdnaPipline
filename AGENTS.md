@@ -37,6 +37,11 @@ eccdnaPipline/
 ├── nextflow_schema.json             # PARAMETER SCHEMA: auto-generated from params
 ├── modules.json                     # MODULE MANIFEST: all module dependencies
 │
+├── assets/
+│   └── metro_map.mmd               # nf-metro 流程图源文件（渲染到 docs/images/metro_map.svg）
+│
+├── run_scripts/                    # 下游分析脚本（eccAnnotation/eccATAC/eccDatabase/eccDiff/eccEvolution）
+│
 ├── workflows/
 │   └── circdna.nf                   # TOP-LEVEL WORKFLOW: mode selection + data routing
 │
@@ -45,6 +50,7 @@ eccdnaPipline/
 │   ├── bam_preprocessing/main.nf    #   FASTQC → TrimGalore → BWA → Picard → SAMtools
 │   ├── eccdna_mode/main.nf          #   eccDNA mode: BAM prep + mosdepth + Circle-Map
 │   ├── reference_mode/main.nf       #   Reference mode: BAM prep + mosdepth only
+│   ├── gdna_analysis/main.nf       #   gDNA variants: short-read Manta/CNVkit/bcftools；long-read Sniffles/CNVpytor/Clair3
 │   ├── circle_finder_pipeline/main.nf   # Legacy: Circle-Finder (SAMBLASTER → BEDTools → CircleFinder)
 │   ├── circle_map_pipeline/main.nf      # Legacy/Active: Circle-Map (ReadExtractor → Repeats → Realign)
 │   ├── ampliconarchitect_pipeline/main.nf  # Legacy: AmpliconArchitect + CNVkit

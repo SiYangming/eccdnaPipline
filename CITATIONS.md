@@ -103,6 +103,24 @@
 - [PBCCS / LIMA](https://github.com/PacificBiosciences/pbbioconda)
 - [Pychopper](https://github.com/epi2me-labs/pychopper)
 - [Chopper](https://github.com/wdecoster/chopper)
+- [Manta](https://github.com/Illumina/manta)
+
+  > Chen X, Schulz-Trieglaff O, Shaw R, et al. Manta: rapid detection of structural variants and indels for germline and cancer sequencing applications. Bioinformatics. 2016;32(8):1220-1222. doi: 10.1093/bioinformatics/btv710.
+
+- [Sniffles](https://github.com/fritzsedlazeck/Sniffles)
+
+  > Sedlazeck FJ, Rescheneder P, Smolka M, et al. Accurate detection of complex structural variations using single-molecule sequencing. Nat Methods. 2018;15(6):461-468. doi: 10.1038/s41592-018-0001-7.
+
+- [CNVpytor](https://github.com/abyzovlab/CNVpytor)
+
+  > Suvakov M, Panda A, Diesh C, et al. CNVpytor: a tool for copy number variation detection and analysis from read depth and allele imbalance in whole-genome sequencing. GigaScience. 2021;10(11):giab074. doi: 10.1093/gigascience/giab074.
+
+- [bcftools](https://github.com/samtools/bcftools)
+
+  > Li H. A statistical framework for SNP calling, mutation discovery, association mapping and population genetical parameter estimation from sequencing data. Bioinformatics. 2011;27(21):2987-2993. doi: 10.1093/bioinformatics/btr509.
+
+- [Clair3](https://github.com/HKU-BAL/Clair3)
+- [MUSCLE](https://github.com/rcedgar/muscle)
 - [BEDTools](https://github.com/arq5x/bedtools2)
 
   > Quinlan AR, Hall IM. BEDTools: a flexible suite of utilities for comparing genomic features. Bioinformatics. 2010 Mar 15;26(6):841-842. doi: 10.1093/bioinformatics/btq033.

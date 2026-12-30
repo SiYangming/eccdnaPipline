@@ -1,0 +1,265 @@
+%%metro title: eccdnaPipline
+
+%%metro caption: v4.7.10 · short-read + long-read eccDNA and gDNA variant analysis
+
+%%metro file: samplesheet | CSV | Samplesheet
+
+%%metro file: ref | FASTA | Reference
+
+%%metro dir: results_out | Results
+
+%%metro line: sr_ecc | Short-read eccDNA (Illumina) | #e67e22
+
+%%metro line: lr_ecc | Long-read eccDNA (PacBio / ONT) | #2e86c1
+
+%%metro line: sr_gdna | Short-read gDNA (WGS) | #27ae60
+
+%%metro line: lr_gdna | Long-read gDNA (WGS) | #8e44ad
+
+%%metro legend: br
+
+%%metro off_track: samplesheet, ref
+
+graph LR
+
+    subgraph input [Input]
+
+        samplesheet[ ]
+
+    end
+
+    subgraph sr_prep [Short-read preprocessing & gDNA variants]
+
+        cat_fastq[Cat FASTQ]
+
+        fastqc[FastQC]
+
+        trimgalore[Trim Galore!]
+
+        bwa[BWA-MEM]
+
+        samtools[SAMtools]
+
+        picard[Picard MarkDuplicates]
+
+        ref[ ]
+
+        mosdepth_sr[Mosdepth]
+
+        manta[Manta]
+
+        cnvkit[CNVkit]
+
+        bcftools[bcftools]
+
+        cat_fastq -->|sr_ecc,sr_gdna| fastqc
+
+        fastqc -->|sr_ecc,sr_gdna| trimgalore
+
+        trimgalore -->|sr_ecc,sr_gdna| bwa
+
+        bwa -->|sr_ecc,sr_gdna| samtools
+
+        samtools -->|sr_ecc,sr_gdna| picard
+
+        picard -->|sr_gdna| mosdepth_sr
+
+        mosdepth_sr -->|sr_gdna| manta
+
+        mosdepth_sr -->|sr_gdna| cnvkit
+
+        mosdepth_sr -->|sr_gdna| bcftools
+
+    end
+
+    subgraph lr_prep [Long-read preprocessing & gDNA variants]
+
+        nanoplot[NanoPlot]
+
+        pbccs[PBCCS]
+
+        lima[LIMA]
+
+        pychopper[Pychopper]
+
+        chopper[Chopper]
+
+        _lr_ready[hidden]
+
+        minimap2_lr[Minimap2]
+
+        samtools_lr[SAMtools]
+
+        mosdepth_lr[Mosdepth]
+
+        sniffles[Sniffles]
+
+        cnvpytor[CNVpytor]
+
+        clair3[Clair3]
+
+        nanoplot -->|lr_ecc,lr_gdna| pbccs
+
+        pbccs -->|lr_ecc,lr_gdna| lima
+
+        lima -->|lr_ecc,lr_gdna| _lr_ready
+
+        nanoplot -->|lr_ecc,lr_gdna| pychopper
+
+        pychopper -->|lr_ecc,lr_gdna| chopper
+
+        chopper -->|lr_ecc,lr_gdna| _lr_ready
+
+        _lr_ready -->|lr_gdna| minimap2_lr
+
+        minimap2_lr -->|lr_gdna| samtools_lr
+
+        samtools_lr -->|lr_gdna| mosdepth_lr
+
+        mosdepth_lr -->|lr_gdna| sniffles
+
+        mosdepth_lr -->|lr_gdna| cnvpytor
+
+        mosdepth_lr -->|lr_gdna| clair3
+
+    end
+
+    subgraph sr_ecc [Short-read eccDNA]
+
+        circle_map[Circle-Map]
+
+        circexplorer2[CIRCexplorer2]
+
+        circle_finder[Circle_finder]
+
+        find_circ[find_circ]
+
+        unicycler[Unicycler]
+
+        minimap2_sr[Minimap2]
+
+        ampliconarchitect[AmpliconArchitect]
+
+        eccsplorer[ECCsplorer]
+
+        ecc_finder_sr[ecc_finder]
+
+        unicycler -->|sr_ecc| minimap2_sr
+
+    end
+
+    subgraph lr_ecc [Long-read eccDNA]
+
+        %%metro number: 5
+
+        cresil[CReSIL]
+
+        fled[FLED]
+
+        flye[Flye]
+
+        minimap2_asm[Minimap2]
+
+        ecc_finder_ont[ecc_finder]
+
+        circleseeker[CircleSeeker]
+
+        ciderseq[CIDER-Seq2]
+
+        flye -->|lr_ecc| minimap2_asm
+
+    end
+
+    subgraph reporting [Reporting]
+
+        multiqc[MultiQC]
+
+        multiqc -->|sr_ecc,lr_ecc,sr_gdna,lr_gdna| results_out
+
+    end
+
+    %% input
+
+    samplesheet -->|sr_ecc,sr_gdna| cat_fastq
+
+    samplesheet -->|lr_ecc,lr_gdna| nanoplot
+
+    ref -->|sr_ecc,sr_gdna| bwa
+
+    %% short-read eccDNA
+
+    picard -->|sr_ecc| circle_map
+
+    picard -->|sr_ecc| circexplorer2
+
+    picard -->|sr_ecc| circle_finder
+
+    picard -->|sr_ecc| find_circ
+
+    picard -->|sr_ecc| unicycler
+
+    picard -->|sr_ecc| ampliconarchitect
+
+    picard -->|sr_ecc| eccsplorer
+
+    picard -->|sr_ecc| ecc_finder_sr
+
+    %% long-read eccDNA
+
+    _lr_ready -->|lr_ecc| cresil
+
+    _lr_ready -->|lr_ecc| fled
+
+    _lr_ready -->|lr_ecc| flye
+
+    _lr_ready -->|lr_ecc| ecc_finder_ont
+
+    _lr_ready -->|lr_ecc| circleseeker
+
+    _lr_ready -->|lr_ecc| ciderseq
+
+    %% reporting
+
+    circle_map -->|sr_ecc| multiqc
+
+    circexplorer2 -->|sr_ecc| multiqc
+
+    circle_finder -->|sr_ecc| multiqc
+
+    find_circ -->|sr_ecc| multiqc
+
+    minimap2_sr -->|sr_ecc| multiqc
+
+    ampliconarchitect -->|sr_ecc| multiqc
+
+    eccsplorer -->|sr_ecc| multiqc
+
+    ecc_finder_sr -->|sr_ecc| multiqc
+
+    cresil -->|lr_ecc| multiqc
+
+    fled -->|lr_ecc| multiqc
+
+    minimap2_asm -->|lr_ecc| multiqc
+
+    ecc_finder_ont -->|lr_ecc| multiqc
+
+    circleseeker -->|lr_ecc| multiqc
+
+    ciderseq -->|lr_ecc| multiqc
+
+    mosdepth_sr -->|sr_gdna| multiqc
+
+    manta -->|sr_gdna| multiqc
+
+    cnvkit -->|sr_gdna| multiqc
+
+    bcftools -->|sr_gdna| multiqc
+
+    mosdepth_lr -->|lr_gdna| multiqc
+
+    sniffles -->|lr_gdna| multiqc
+
+    cnvpytor -->|lr_gdna| multiqc
+
+    clair3 -->|lr_gdna| multiqc
