@@ -23,7 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Documentation refresh to match the actual fork (`README.md`, `docs/usage.md`, `docs/output.md`, `docs/README.md`, `CITATIONS.md`, `AGENTS.md`)**:
+- **Documentation refresh to match the actual pipeline (`README.md`, `docs/usage.md`, `docs/output.md`, `docs/README.md`, `CITATIONS.md`, `AGENTS.md`)**:
+
+  - repositioned `eccdnaPipline` as an independent pipeline (removed "nf-core/circdna fork" wording from README, docs, citations and the flowchart subtitle; upstream origin is kept in the Credits section);
 
   - replaced the upstream short-read-only metromap with a new metro-map style workflow flowchart (assets in `docs/images/circdna_pipeline_flowchart.{svg,png}`) covering both the short-read path (Illumina FASTQ/BAM, legacy / black-box / slim identifiers) and the long-read path (PacBio / ONT preprocessing, gDNA background, CReSIL, FLED, Flye + circular-contig remap, ecc_finder ONT slim, CircleSeeker, CIDER-Seq2);
   - documented the row-level routing model (`platform × assay × datatype × pair × concatemer × read_type`), mixed samplesheets, new identifiers and profiles;

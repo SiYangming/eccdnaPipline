@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="990" viewBox="0 0 1500 990">
 <rect x="0" y="0" width="1500" height="990" fill="#ffffff"/>
 <text x="40" y="48" font-size="30" font-weight="bold" fill="#1a202c" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">eccdnaPipline</text>
-<text x="42" y="72" font-size="13" fill="#4a5568" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">nf-core/circdna fork · v4.7.10 · plant eccDNA detection</text>
+<text x="42" y="72" font-size="13" fill="#4a5568" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">v4.7.10 · plant eccDNA detection · short-read + long-read</text>
 <rect x="1170" y="26" width="300" height="156" rx="10" fill="#ffffff" stroke="#2f855a" stroke-width="2" stroke-dasharray="6,4"/>
 <text x="1186" y="52" font-size="13.5" font-weight="bold" fill="#1a202c" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">Routes</text>
 <line x1="1186" y1="67" x2="1222" y2="67" stroke="#7f8c8d" stroke-width="7" stroke-linecap="round"/>

@@ -1,4 +1,4 @@
-# eccdnaPipline (nf-core/circdna fork): Citations
+# eccdnaPipline: Citations
 
 ## [nf-core](https://pubmed.ncbi.nlm.nih.gov/32055031/)
 
@@ -63,7 +63,7 @@
 - [Circexplorer2](https://circexplorer2.readthedocs.io/en/latest/)
   > Zhang XO, Dong R, Zhang Y, Zhang JL, Luo Z, Zhang J, Chen LL, Yang L. Diverse alternative back-splicing and alternative splicing landscape of circular RNAs. Genome Res. 2016 Sep;26(9):1277-87. doi: 10.1101/gr.202895.115. Epub 2016 Jun 30. PMID: 27365365; PMCID: PMC5052039.
 
-## Tools added in this fork
+## Additional pipeline tools
 
 - [find_circ](https://github.com/marvin-jens/find_circ)
 

@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-**eccdnaPipline** is a maintained fork of [nf-core/circdna](https://github.com/nf-core/circdna) (pipeline version `4.7.10`, master branch) for the identification of extrachromosomal circular DNA (eccDNA) in eukaryotic — primarily plant — genomes, using both **short-read** (Illumina WGS / Circle-Seq / ATAC-seq) and **long-read** (PacBio HiFi / CLR, Oxford Nanopore) data.
+**eccdnaPipline** (version `4.7.10`) is an independent Nextflow pipeline for the identification of extrachromosomal circular DNA (eccDNA) in eukaryotic — primarily plant — genomes, using both **short-read** (Illumina WGS / Circle-Seq / ATAC-seq) and **long-read** (PacBio HiFi / CLR, Oxford Nanopore) data.
 
-Compared with upstream nf-core/circdna, this fork adds:
+Key features:
 
 - A **row-level routing model**: one samplesheet may mix Illumina, PacBio and ONT rows; each row is routed by `platform × assay × datatype × pair × concatemer × read_type`.
 - A **long-read detection branch** with CReSIL, FLED, Flye (+ circular-contig remap), ecc_finder (slim ONT map/asm), CircleSeeker and CIDER-Seq2.
@@ -242,7 +242,7 @@ Outputs are described in detail in [`docs/output.md`](docs/output.md). In short:
 
 ## Credits
 
-nf-core/circdna was originally written by [Daniel Schreyer](https://github.com/DSchreyer), University of Glasgow, Institute of Cancer Sciences, Peter Bailey Lab. The fork `eccdnaPipline` is maintained by [SiYangming](https://github.com/SiYangming).
+The pipeline originated from nf-core/circdna, originally written by [Daniel Schreyer](https://github.com/DSchreyer), University of Glasgow, Institute of Cancer Sciences, Peter Bailey Lab. `eccdnaPipline` is independently developed and maintained by [SiYangming](https://github.com/SiYangming).
 
 We thank the following people for their extensive assistance in the development of the upstream pipeline:
 

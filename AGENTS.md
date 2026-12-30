@@ -2,13 +2,13 @@
 
 > **Purpose**: This document defines the complete architecture, data flow, and change management rules for the `nf-core/circdna` Nextflow pipeline. Any AI assistant making changes to this pipeline MUST follow these rules.
 
-> **UNIVERSAL RULES**: This document is the pipeline-specific supplement. General Nextflow conventions (DSL2 modules, CHANGELOG rules, version bumping) follow the nf-core template; see `CHANGELOG.md` and `CHANGES&FIX/` for the fork's change records.
+> **UNIVERSAL RULES**: This document is the pipeline-specific supplement. General Nextflow conventions (DSL2 modules, CHANGELOG rules, version bumping) follow the nf-core template; see `CHANGELOG.md` and `CHANGES&FIX/` for this repository's change records.
 
 ---
 
 ## 1. Pipeline Overview
 
-**Pipeline**: `eccdnaPipline` — fork of `nf-core/circdna` v4.7.10 (master branch)
+**Pipeline**: `eccdnaPipline` v4.7.10 (master branch)
 **Main Entry**: `main.nf` → `workflows/circdna.nf`
 
 **Routing model (v4.7)**: rows are routed by `platform × assay × datatype × pair × concatemer × read_type` (see `docs/usage.md`). `--mode` is only used to backfill `datatype` when rows omit it.
@@ -688,11 +688,11 @@ nextflow run main.nf \
 
 本流程与以下项目/工作流存在数据或资源共享关系：
 
-| 项目/资源                | 位置                                                                                                                | 关联关系                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **eccdnaPipline**        | 本地开发目录与 GitHub `SiYangming/eccdnaPipline`；服务器运行目录 `/data1/users/siyangming/PlanteccDNADB/circdna.nf` | eccDNA 检测（本流程）                             |
-| **PlanteccDNADB 结果库** | 服务器 `/data1/users/siyangming/PlanteccDNADB/eccDNA_results/`                                                      | 本流程产出的各引擎结果，后续由数据库/下游脚本整合 |
-| **上游 nf-core/circdna** | https://github.com/nf-core/circdna                                                                                  | 本仓库为其 fork，短读基础链来自上游               |
+| 项目/资源                    | 位置                                                                                                                | 关联关系                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **eccdnaPipline**            | 本地开发目录与 GitHub `SiYangming/eccdnaPipline`；服务器运行目录 `/data1/users/siyangming/PlanteccDNADB/circdna.nf` | eccDNA 检测（本流程）                                |
+| **PlanteccDNADB 结果库**     | 服务器 `/data1/users/siyangming/PlanteccDNADB/eccDNA_results/`                                                      | 本流程产出的各引擎结果，后续由数据库/下游脚本整合    |
+| **历史来源 nf-core/circdna** | https://github.com/nf-core/circdna                                                                                  | 短读基础链最早源自该上游；eccdnaPipline 现已独立维护 |
 
 **Shared Resources**:
 

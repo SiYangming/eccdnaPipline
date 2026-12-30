@@ -1,6 +1,6 @@
 # eccdnaPipline: Documentation
 
-The `eccdnaPipline` (nf-core/circdna fork) documentation is split into the following pages:
+The `eccdnaPipline` documentation is split into the following pages:
 
 - [Usage](usage.md)
   - Samplesheet formats (short-read FASTQ/BAM, long-read and mixed routing model), identifiers, command-line parameters and profiles.

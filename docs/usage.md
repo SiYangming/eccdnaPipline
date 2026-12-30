@@ -2,7 +2,7 @@
 
 ## Introduction
 
-**eccdnaPipline** is a fork of **nf-core/circdna** for the identification of extrachromosomal circular DNA (eccDNA) in eukaryotic cells. It processes:
+**eccdnaPipline** is a Nextflow pipeline for the identification of extrachromosomal circular DNA (eccDNA) in eukaryotic cells. It processes:
 
 - **Short-read** data: Illumina WGS, ATAC-seq or Circle-Seq (FASTQ or pre-aligned BAM).
 - **Long-read** data: PacBio HiFi / CLR and Oxford Nanopore (ONT) reads, including RCA, T7/enriched, CIDER-Seq and long-read WGS background.

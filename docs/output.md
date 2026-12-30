@@ -105,7 +105,7 @@ For post-MarkDuplicates BAMs: `results/reports/samtools_stats/[SAMPLE]/md/`.
 
 By default (`skip_markduplicates = false`), the pipeline runs [GATK/Picard MarkDuplicates](https://gatk.broadinstitute.org/hc/en-us/articles/360042477492-MarkDuplicates-Picard), which **tags** duplicate reads (`0x400`) in the BAM file.
 
-**Default behaviour in this fork** (`keep_duplicates = true`): downstream circle callers (CIRCexplorer2, Circle-Map, find_circ, …) receive the **`*.md.bam` with duplicates retained**. Most callers do **not** auto-drop flag `0x400`, so PCR duplicates can still contribute junction support.
+**Default behaviour** (`keep_duplicates = true`): downstream circle callers (CIRCexplorer2, Circle-Map, find_circ, …) receive the **`*.md.bam` with duplicates retained**. Most callers do **not** auto-drop flag `0x400`, so PCR duplicates can still contribute junction support.
 
 **Publication freeze (PlanteccDNADB v_pub):** keep this default. Comparative eccDNA tool benchmarks favour **split-read / junction filters over aggressive duplicate removal**; spot md-kept vs filtered reliability checks showed **0% verdict change**. MAPQ / unique-anchor false-positive control is applied in the **result-layer** database QC (`eccDNA_Database` tiers + reliability kit), not by changing CIRCexplorer2 / Circle-Map `ext.args` (left empty on purpose). find_circ keeps `--noncanonical` and **CIRCULAR-only** filtering in-pipeline; historical BEDs are cleaned at DB ingest (`norm` dropped).
 
