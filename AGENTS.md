@@ -2,27 +2,29 @@
 
 > **Purpose**: This document defines the complete architecture, data flow, and change management rules for the `nf-core/circdna` Nextflow pipeline. Any AI assistant making changes to this pipeline MUST follow these rules.
 
-> **UNIVERSAL RULES**: Before reading this document, first check `/Users/siyangming/nextflow_nf_core/AGENTS.md` for universal Nextflow pipeline conventions, CHANGELOG rules, and version bumping policies. This document is the pipeline-specific supplement.
+> **UNIVERSAL RULES**: This document is the pipeline-specific supplement. General Nextflow conventions (DSL2 modules, CHANGELOG rules, version bumping) follow the nf-core template; see `CHANGELOG.md` and `CHANGES&FIX/` for the fork's change records.
 
 ---
 
 ## 1. Pipeline Overview
 
-**Pipeline**: `nf-core/circdna` v4.2.0
+**Pipeline**: `eccdnaPipline` — fork of `nf-core/circdna` v4.7.10 (master branch)
 **Main Entry**: `main.nf` → `workflows/circdna.nf`
-**Two Modes**:
-| Mode | Description |
-|------|-------------|
-| `reference` | gDNA/WGS depth analysis only (BAM prep → mosdepth) |
-| `eccdna` | eccDNA (circular DNA) detection (legacy + slim/blackbox chains) |
 
-**Two Protocols** (via `--protocol`):
-| Protocol | Description |
+**Routing model (v4.7)**: rows are routed by `platform × assay × datatype × pair × concatemer × read_type` (see `docs/usage.md`). `--mode` is only used to backfill `datatype` when rows omit it.
+
+| Mode (`--mode`) | Description                                                          |
+| --------------- | -------------------------------------------------------------------- |
+| `reference`     | Backfill `datatype=gdna` for rows without a datatype (coverage only) |
+| `eccdna`        | Default mode; backfill `datatype=eccdna`                             |
+
+**Platforms** (per samplesheet row, mixed tables allowed):
+| Platform | Description |
 |----------|-------------|
-| `short_read` | Illumina NGS short-read detection (default) |
-| `pacbio` / `ont` | Long-read detection via `--long_read_identifier` (cresil/fled/flye/eccfinder/circleseeker) |
+| `illumina` | Short-read detection (default) |
+| `pacbio` / `ont` | Long-read detection via `--long_read_identifier` (cresil/fled/flye/eccfinder/circleseeker/ciderseq) |
 
-> **Note**: The `integrated` mode was removed in v4.0.0. ECC_SCORE scoring was moved to `eccdna.smk` (independent post-processing layer, located at `/Users/siyangming/nextflow_nf_core/eccdna.smk`), which consumes eccdnaPipline detection outputs.
+> **Note**: The `integrated` mode was removed in v4.0.0. ECC_SCORE scoring is outside this pipeline (archived standalone Snakemake post-processing layer); this repository only produces per-engine eccDNA detection outputs.
 
 ---
 
@@ -36,7 +38,7 @@ eccdnaPipline/
 ├── modules.json                     # MODULE MANIFEST: all module dependencies
 │
 ├── workflows/
-│   └── eccdnaPipline                   # TOP-LEVEL WORKFLOW: mode selection + data routing
+│   └── circdna.nf                   # TOP-LEVEL WORKFLOW: mode selection + data routing
 │
 ├── subworkflows/local/              # CUSTOM SUBWORKFLOWS
 │   ├── input_check/main.nf          #   Samplesheet parsing + validation
@@ -59,8 +61,12 @@ eccdnaPipline/
 │   ├── fled_pipeline/main.nf            # FLED 长读检测
 │   ├── flye_pipeline/main.nf            # Flye 长读组装检测
 │   ├── circleseeker_pipeline/main.nf    # CircleSeeker 长读检测
+│   ├── find_circ_pipeline/main.nf       # find_circ (anchors → bowtie2 → find_circ → filter)
+│   ├── ciderseq_pipeline/main.nf        # CIDER-Seq2 (separate/align/deconcat/annotate/phase + optional cs-eccDNA)
 │   ├── long_read_preprocessing/main.nf  # 长读预处理（PBCCS/LIMA/Pychopper/Chopper）
+│   ├── long_read_reference/main.nf      # 长读 WGS 背景（minimap2 + mosdepth，不跑检测）
 │   ├── long_read_mapping/main.nf        # 长读比对（minimap2）
+│   ├── remap_assembled_circles/main.nf  # 无坐标组装物回贴参考 + collapse（Flye/ecc_finder asm）
 │   └── utils_nfcore_circdna_pipeline/main.nf  # Shared utility: methods description
 │
 ├── subworkflows/nf-core/            # NF-CORE SUBWORKFLOWS (vendored)
@@ -88,12 +94,17 @@ eccdnaPipline/
 │   │   └── splitbam2bed/main.nf
 │   ├── fled/                        #   FLED 检测
 │   ├── flye/                        #   Flye 组装（含 tests）
+│   ├── flye_extract_circles/        #   Flye circ.=Y 序列提取
+│   ├── flye_remap_qc/               #   Flye remap 汇总 QC
+│   ├── collapse_circle_alignments/  #   回贴 BED 坐标折叠（remap）
+│   ├── ciderseq/                    #   CIDER-Seq2 五步（separate/align/deconcat/annotate/phase）
+│   ├── cseccdna/ + cstools/         #   CIDER-Seq2 宿主锚定 cs-eccDNA
 │   ├── tidehunter/                  #   TideHunter 串联重复检测（长读）
 │   ├── segemehl/haarz/              #   Segemehl HaarZ
 │   ├── haarz/                       #   HaarZ 独立模块
 │   ├── genrich/                     #   Genrich peak calling
 │   ├── repeatexplorer2/             #   RepeatExplorer2 预处理
-│   ├── filter_eccdna_by_support/    #   按读支持数过滤 eccDNA
+│   ├── find_circ/                   #   find_circ（anchors/find_circ/filter）
 │   └── samplesheet_check/main.nf    #   Samplesheet validation
 │
 ├── modules/nf-core/                 # NF-CORE MODULES (vendored from nf-core/modules)
@@ -134,6 +145,10 @@ eccdnaPipline/
 │   ├── test_AA_local.config         #   AmpliconArchitect 本地测试
 │   ├── test_nanopore_lr.config      #   ONT 长读测试
 │   ├── test_pacbio_lr.config        #   PacBio 长读测试
+│   ├── test_lr_wgs.config           #   长读 WGS 背景测试
+│   ├── test_mixed_assay.config      #   混合 assay 样本表测试
+│   ├── test_mixed_sr.config         #   混合短读样本表测试
+│   ├── test_ciderseq_local.config   #   CIDER-Seq2 本地测试
 │   └── test_full.config             #   Full test profile
 │
 ├── samplesheets/                    # ALL SAMPLESHEETS (single source of truth)
@@ -159,7 +174,11 @@ eccdnaPipline/
 │   ├── scrape_software_versions.py  #   Version scraping
 │   ├── simulations.py               #   Simulation utilities
 │   ├── summarise_aa.py              #   AmpliconArchitect summary
-│   ├── patch_cresil.py / patch_wgls.py  #   CReSIL/WGLS 兼容补丁
+│   ├── collapse_circle_alignments.py #  组装物回贴坐标折叠
+│   ├── flye_remap_qc.py             #   Flye remap QC 汇总
+│   ├── ont_merge.py                 #   ecc_finder ONT 官方 6 列合并（覆盖镜像同名脚本）
+│   ├── ciderseq_*.py                #   CIDER-Seq2 辅助脚本
+│   ├── metadata_to_samplesheet.py   #   metadata.csv → 样本表
 │   └── utils.py                     #   Shared utilities
 │
 ├── lib/                             # GROOVY LIBRARY
@@ -247,10 +266,14 @@ eccdnaPipline/
 ┌─────────────────────────────────────────────────────────────────────┐
 │                LONG-READ PATH (protocol=pacbio|ont)                 │
 │                                                                     │
-│  ch_long_reads ──► LONG_READ_PREPROCESSING (PBCCS/LIMA/Pychopper)   │
-│         ──► LONG_READ_MAPPING (minimap2)                            │
-│         ──► CRESIL_PIPELINE / FLED_PIPELINE / FLYE_PIPELINE         │
-│             / ECC_FINDER_PIPELINE / CIRCLESEEKER_PIPELINE           │
+│  ch_long_reads ──► LONG_READ_PREPROCESSING (NanoPlot + PBCCS/LIMA   │
+│                    or Pychopper/Chopper)                            │
+│         ├─ datatype=gdna ──► LONG_READ_REFERENCE (minimap2+mosdepth)│
+│         └─ datatype=eccdna ──► rca/enriched: CRESIL (ONT only) /    │
+│              FLED / FLYE (+ FLYE_MINIMAP2_ASM5 + FLYE_REMAP_QC) /   │
+│              ECC_FINDER_ONT_SLIM (map/asm)                          │
+│              rca+concatemer+hifi ──► CIRCLESEEKER_PIPELINE           │
+│              ciderseq ──► CIDERSEQ_PIPELINE (5 steps + cs-eccDNA)    │
 │             （由 --long_read_identifier 选择）                       │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -455,13 +478,14 @@ params.mode == 'eccdna'     → ECCDNA_MODE (+ optional legacy/blackbox/slim bra
 
 ### Long-read Identifiers (only when `protocol=pacbio|ont` + `long_read_identifier`，默认 `cresil,fled,flye,eccfinder`)
 
-| Identifier     | Subworkflow                        |
-| -------------- | ---------------------------------- |
-| `cresil`       | CRESIL_PIPELINE                    |
-| `fled`         | FLED_PIPELINE                      |
-| `flye`         | FLYE_PIPELINE                      |
-| `eccfinder`    | ECC_FINDER_PIPELINE (长读 map/asm) |
-| `circleseeker` | CIRCLESEEKER_PIPELINE              |
+| Identifier     | Subworkflow                                          | Routing condition                                  |
+| -------------- | ---------------------------------------------------- | -------------------------------------------------- | --------- |
+| `cresil`       | CRESIL_PIPELINE                                      | ONT rows, `assay=rca                               | enriched` |
+| `fled`         | FLED_PIPELINE                                        | `assay=rca                                         | enriched` |
+| `flye`         | FLYE_PIPELINE (+ FLYE_MINIMAP2_ASM5 + FLYE_REMAP_QC) | `assay=rca                                         | enriched` |
+| `eccfinder`    | ECC_FINDER_ONT_SLIM (map/asm per `--eccfinder_mode`) | `assay=rca                                         | enriched` |
+| `circleseeker` | CIRCLESEEKER_PIPELINE                                | `assay=rca` + `concatemer=true` + `read_type=hifi` |
+| `ciderseq`     | CIDERSEQ_PIPELINE                                    | `assay=ciderseq`（需 4 个 `ciderseq_*` 参数）      |
 
 ### Default Mode Behavior (no `circle_identifier`)
 
@@ -518,22 +542,21 @@ params.mode == 'eccdna'     → ECCDNA_MODE (+ optional legacy/blackbox/slim bra
 ### 7.6 Circle Identifier
 
 - Only active when `mode='eccdna'` AND `circle_identifier` is explicitly set
-- Values（legacy）: `circexplorer2`, `circle_map_realign`, `circle_map_repeats`, `circle_finder`, `ampliconarchitect`, `unicycler`
+- Values（legacy）: `circexplorer2`, `circle_map_realign`, `circle_map_repeats`, `circle_finder`, `find_circ`, `ampliconarchitect`, `unicycler`
 - Values（blackbox）: `eccsplorer`, `ecc_finder_map_sr`, `ecc_finder_asm_sr`, `ecc_finder_map_ont`, `ecc_finder_asm_ont`
 - Values（slim）: `eccsplorer_map_slim`, `eccsplorer_clu_slim`, `eccsplorer_all_slim`, `ecc_finder_map_sr_slim`, `ecc_finder_asm_sr_slim`, `ecc_finder_map_ont_slim`, `ecc_finder_asm_ont_slim`
 - Default path (no `circle_identifier`): uses ECCDNA_MODE subworkflow (BAM prep + mosdepth + Circle-Map)
 
 ### 7.7 Long-read Identifier
 
-- Only active when `protocol='pacbio'|'ont'`，由 `--long_read_identifier` 选择
-- Values: `cresil`, `fled`, `flye`, `eccfinder`, `circleseeker`
-- 默认值：`cresil,fled,flye,eccfinder`
+- 由 samplesheet 行级 `platform=pacbio|ont` 触发，`--long_read_identifier` 选择引擎
+- Values: `cresil`, `fled`, `flye`, `eccfinder`, `circleseeker`, `ciderseq`
+- 默认值：`cresil,fled,flye,eccfinder`；WGS 背景表可传空字符串 `''`
 
-### 7.8 ECC_SCORE (moved to eccdna.smk)
+### 7.8 ECC_SCORE (outside this pipeline)
 
-- ECC_SCORE scoring was moved to `eccdna.smk` (independent post-processing layer) in v4.0.0
-- `eccdna.smk` consumes eccdnaPipline detection outputs (mosdepth bed, eccsplorer bed, circle_map bed)
-- Data flow: `eccdnaPipline (detection) → eccdna.smk (scoring)`
+- ECC_SCORE scoring was removed from this Nextflow pipeline in v4.0.0 and lives in a separate (archived) Snakemake post-processing layer
+- This repository produces per-engine eccDNA detection outputs only; it does not compute ECC_SCORE
 
 ### 7.9 Platform Values
 
@@ -589,6 +612,12 @@ nextflow run main.nf -profile test_local_gdna
 # Run long-read tests
 nextflow run main.nf -profile test_nanopore_lr
 nextflow run main.nf -profile test_pacbio_lr
+nextflow run main.nf -profile test_lr_wgs
+
+# Mixed / CIDER-Seq2 tests
+nextflow run main.nf -profile test_mixed_assay
+nextflow run main.nf -profile test_mixed_sr
+nextflow run main.nf -profile test_ciderseq_local
 ```
 
 ### 8.5 Full Pipeline Run (Example)
@@ -659,36 +688,32 @@ nextflow run main.nf \
 
 本流程与以下项目/工作流存在数据或资源共享关系：
 
-| 项目           | 路径                                                                                                               | 关联关系                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| **eccdnaPipline** | 本地：`/Users/siyangming/nextflow_nf_core/eccdnaPipline` · 服务器：`/data1/users/siyangming/PlanteccDNADB/eccdnaPipline` | eccDNA 检测（本流程）                                     |
-| **eccrnaPipline** | `/Users/siyangming/nextflow_nf_core/eccrnaPipline`                                                                    | circRNA 检测；共享 SRA 元数据与部分样本表                 |
-| **eccdna.smk** | `/Users/siyangming/nextflow_nf_core/eccdna.smk`                                                                    | 独立后处理层：消费本流程检测产物并产出 ECC_SCORE 评分 BED |
+| 项目/资源                | 位置                                                                                                                | 关联关系                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **eccdnaPipline**        | 本地开发目录与 GitHub `SiYangming/eccdnaPipline`；服务器运行目录 `/data1/users/siyangming/PlanteccDNADB/circdna.nf` | eccDNA 检测（本流程）                             |
+| **PlanteccDNADB 结果库** | 服务器 `/data1/users/siyangming/PlanteccDNADB/eccDNA_results/`                                                      | 本流程产出的各引擎结果，后续由数据库/下游脚本整合 |
+| **上游 nf-core/circdna** | https://github.com/nf-core/circdna                                                                                  | 本仓库为其 fork，短读基础链来自上游               |
 
 **Shared Resources**:
 
 - `samplesheets/SraRunInfo_eccDNA_all2.csv` — SRA 元数据（TaxID、ScientificName），用于物种目录核对
-- `samplesheets/circrna_*.csv` — circRNA 样本表（与 eccrnaPipline 共享）
+- `samplesheets/circrna_*.csv` — circRNA 样本表（与其他项目共享）
 
 ---
 
 ## 11. Git Branch Strategy
 
-| Branch           | Purpose                            |
-| ---------------- | ---------------------------------- |
-| `master`         | Production-ready code, stable      |
-| `circdnalr`      | Long-read (TGS) development branch |
-| `ECCsplorer`     | ECCsplorer 集成开发分支            |
-| `circleseeker`   | CircleSeeker 长读检测开发分支      |
-| Feature branches | Feature-specific development       |
+| Branch           | Purpose                                           |
+| ---------------- | ------------------------------------------------- |
+| `master`         | Production-ready code, stable（当前唯一活跃分支） |
+| Feature branches | Feature-specific development (if needed)          |
 
 **Sync Rules**:
 
-- Samplesheet changes: Copy files directly (avoid cherry-pick due to frequent conflicts)
+- Samplesheet changes: verify with `SraRunInfo_eccDNA_all2.csv` before syncing species classifications
 - Only sync `samplesheets/` when explicitly requested
-- Always verify with `SraRunInfo_eccDNA_all2.csv` before syncing species classifications
 
 ---
 
-_Last updated: 2026-08-23_
-_Generated based on actual pipeline structure (circdnalr 分支, v4.2.0) and verified conventions_
+_Last updated: 2026-12-30_
+_Generated based on actual pipeline structure (master branch, v4.7.10) and verified conventions_

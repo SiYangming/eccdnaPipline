@@ -1,10 +1,12 @@
-# nf-core/circdna: Documentation
+# eccdnaPipline: Documentation
 
-The nf-core/circdna documentation is split into the following pages:
+The `eccdnaPipline` (nf-core/circdna fork) documentation is split into the following pages:
 
 - [Usage](usage.md)
-  - An overview of how the pipeline works, how to run it and a description of all of the different command-line flags.
+  - Samplesheet formats (short-read FASTQ/BAM, long-read and mixed routing model), identifiers, command-line parameters and profiles.
 - [Output](output.md)
-  - An overview of the different results produced by the pipeline and how to interpret them.
-
-You can find a lot more documentation about installing, configuring and running nf-core pipelines on the website: [https://nf-co.re](https://nf-co.re)
+  - The directories and files produced by each engine (short-read and long-read branches).
+- [Server run guide](../SERVER_RUN_GUIDE.md)
+  - Production commands on the PlanteccDNADB server (per-species tables, screen usage, long-read batches).
+- [Architecture and change rules](../AGENTS.md)
+  - Internal pipeline architecture, conventions and validation commands for maintainers.

@@ -1,69 +1,77 @@
-# nf-core/circdna: Usage
-
-## :warning: Please read this documentation on the nf-core website: [https://nf-co.re/circdna/usage](https://nf-co.re/circdna/usage)
-
-> _Documentation of pipeline parameters is generated automatically from the pipeline schema and can no longer be found in markdown files._
+# eccdnaPipline: Usage
 
 ## Introduction
 
-**nf-core/circdna** is a bioinformatics best-practice analysis pipeline for the identification of circular DNAs in eukaryotic cells. The pipeline is able to process WGS, ATAC-seq data or Circle-Seq data generated from short-read sequencing technologies.
+**eccdnaPipline** is a fork of **nf-core/circdna** for the identification of extrachromosomal circular DNA (eccDNA) in eukaryotic cells. It processes:
 
-Depending on the branch (circle_identifier) used in the pipeline, different input data is needed:
+- **Short-read** data: Illumina WGS, ATAC-seq or Circle-Seq (FASTQ or pre-aligned BAM).
+- **Long-read** data: PacBio HiFi / CLR and Oxford Nanopore (ONT) reads, including RCA, T7/enriched, CIDER-Seq and long-read WGS background.
+- **Mixed samplesheets**: a single table may contain Illumina, PacBio and ONT rows; each row is routed independently.
 
-> The circle_identifiers `circle_map_realign`, `circle_map_repeats`, `circle_finder`, `circexplorer2`, and `find_circ` work best with ATAC-seq or Circle-seq data.
+How a row is routed (see [Routing model](#routing-model)):
 
-> The circle_identifier `ampliconarchitect` only works with WGS data.
+| `platform`       | `assay`            | `datatype` | What runs                                                                          |
+| ---------------- | ------------------ | ---------- | ---------------------------------------------------------------------------------- |
+| `illumina`       | `wgs`              | `gdna`     | BWA alignment → `REFERENCE_MODE` (mosdepth coverage only)                          |
+| `illumina`       | `circleseq`        | `eccdna`   | `ECCDNA_MODE` (Circle-Map + mosdepth) + any `--circle_identifier`                  |
+| `pacbio` / `ont` | `wgs`              | `gdna`     | Long-read preprocessing → `LONG_READ_REFERENCE` (minimap2 + mosdepth)              |
+| `pacbio` / `ont` | `rca` / `enriched` | `eccdna`   | Long-read preprocessing → engines from `--long_read_identifier`                    |
+| `pacbio` / `ont` | `ciderseq`         | `eccdna`   | Long-read preprocessing → CIDER-Seq2 (when `ciderseq` in `--long_read_identifier`) |
 
-> Important note: the pipeline is recommended to be used with Circle-Seq or WGS data. Only use ATAC-seq data with caution as false positives can be identified.
+> Tools such as `circle_map_realign`, `circle_map_repeats`, `circle_finder`, `circexplorer2` and `find_circ` work best with ATAC-seq or Circle-Seq data. `ampliconarchitect` requires WGS data. The pipeline is recommended for Circle-Seq or WGS data; use ATAC-seq with caution due to false positives.
 
 ## Samplesheet input
 
-You will need to create a samplesheet with information about the samples you would like to analyse before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with either 2 or 3 columns (depending on the input format), and a header row as shown in the examples below.
+Specify the samplesheet with `--input` and the input format with `--input_format`:
 
 ```bash
---input '[path to samplesheet file]'
+--input '[path to samplesheet file]' --input_format FASTQ
 ```
 
-## Input Formats
+`--input_format` is mandatory and must be uppercase: `FASTQ` or `BAM`.
 
-The two input formats accepted by the pipeline are "FASTQ" and "BAM". If not specified, the pipeline assumes that the input is given in FASTQ format. FASTQ samplesheets have 3 columns named: sample,fastq_1,fastq2. BAM samplesheets only have 2: sample,bam. See below for examples.
-
-### FASTQ
+### Short-read FASTQ
 
 ```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-circdna_1,circdna_1_R1.fastq.gz,circdna_1_R2.fastq.gz
-circdna_2,circdna_2_R1.fastq.gz,circdna_2_R2.fastq.gz
-circdna_3,circdna_3_R1.fastq.gz,circdna_3_R2.fastq.gz
+sample,fastq_1,fastq_2,data_type
+circdna_1,circdna_1_R1.fastq.gz,circdna_1_R2.fastq.gz,eccDNA
+circdna_2,circdna_2_R1.fastq.gz,circdna_2_R2.fastq.gz,eccDNA
+control_gDNA,control_gDNA_R1.fastq.gz,control_gDNA_R2.fastq.gz,gDNA
 ```
 
-| Column    | Description                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1` | Full path to FastQ file for Illumina short reads 1. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-| `fastq_2` | Full path to FastQ file for Illumina short reads 2. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
+| Column                      | Required | Description                                                                                 |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `sample`                    | yes      | Sample identifier. Spaces are converted to underscores (`_`).                               |
+| `fastq_1`                   | yes      | Full path to R1 FASTQ (gzipped, `.fastq.gz` / `.fq.gz`).                                    |
+| `fastq_2`                   | —        | Full path to R2 FASTQ (paired-end); leave empty for single-end.                             |
+| `data_type` (or `datatype`) | —        | `eccDNA` / `gDNA` (case-insensitive); defaults to `eccdna`.                                 |
+| `lane`                      | —        | Lane/replicate identifier (merged via `CAT_FASTQ`).                                         |
+| `platform`                  | —        | `illumina` (default for short-read rows).                                                   |
+| `assay`                     | —        | Defaults: `gdna → wgs`, `eccdna → circleseq`.                                               |
+| `pair`                      | —        | Study/control pairing key used by ECCsplorer (eccDNA ↔ gDNA).                              |
+| `read_type`                 | —        | `pe` (default when `fastq_2` present) or `se`.                                              |
+| `enrichment`                | —        | `none` / `circleseq` / `mobilome` / `ciderseq` / `t7` / `exov` / `other` (annotation only). |
 
-An [example samplesheet fastq](../assets/samplesheet.csv) has been provided with the pipeline.
+An example is provided in [assets/samplesheet.csv](../assets/samplesheet.csv).
 
-### BAM
+### Short-read BAM
 
 ```csv title="samplesheet.csv"
 sample,bam
 circdna_1,circdna_1.bam
 circdna_2,circdna_2.bam
-circdna_3,circdna_2.bam
 ```
 
-| Column   | Description                                                                                                                                                                            |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample` | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `bam`    | Full path to Bam file of aligned Illumina short reads                                                                                                                                  |
+| Column   | Description                                         |
+| -------- | --------------------------------------------------- |
+| `sample` | Custom sample name.                                 |
+| `bam`    | Full path to an aligned Illumina BAM file (`.bam`). |
 
-An [example samplesheet bam](../assets/samplesheet_bam.csv) has been provided with the pipeline.
+BAM input skips trimming and alignment; the BAM is sorted with `SAMTOOLS_SORT` and then passed to the selected branches. An example is provided in [assets/samplesheet_bam.csv](../assets/samplesheet_bam.csv).
 
-## Multiple runs of the same sample
+### Multiple runs of the same sample
 
-If using FASTQ input, the `sample` identifiers have to be the same when you have re-sequenced the same sample more than once e.g. to increase sequencing depth. The pipeline will concatenate the raw reads before performing any downstream analysis. Below is an example for the same sample sequenced across 3 lanes:
+Rows with the same `sample` name are grouped and concatenated with `CAT_FASTQ` before downstream analysis:
 
 ```csv title="samplesheet.csv"
 sample,fastq_1,fastq_2
@@ -72,71 +80,125 @@ CONTROL_REP1,AEG588A1_S1_L003_R1_001.fastq.gz,AEG588A1_S1_L003_R2_001.fastq.gz
 CONTROL_REP1,AEG588A1_S1_L004_R1_001.fastq.gz,AEG588A1_S1_L004_R2_001.fastq.gz
 ```
 
-| Column    | Description                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1` | Full path to FastQ file for Illumina short reads 1. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-| `fastq_2` | Full path to FastQ file for Illumina short reads 2. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
+### Long-read and mixed samplesheets
 
-An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
-
-## Samplesheet input - BAM
-
-The pipeline can be run from directly from bam files. Here,the samplesheet has to be a comma-separated file with 2 columns, and a header row as shown in the examples below.
-
-```console
---input '[path to samplesheet file]'
-```
-
-```csv title="samplesheet.csv"
-sample,bam
-sample1, sample1.bam
-sample2, sample2.bam
-sample3, sample3.bam
-```
-
-| Column   | Description                                                                                                                                                                            |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample` | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `bam`    | Full path to BAM file for Illumina short reads. File has to be aligned to a reference genome and in bam format with the extension ".bam"                                               |
-
-An [example samplesheet](../assets/samplesheet_bam.csv) has been provided with the pipeline.
-
-## Long-read input (PacBio HiFi / ONT)
-
-For long-read (TGS) data the pipeline provides a dedicated branch. Set `--protocol` to `pacbio` or `ont` and provide a samplesheet with the following columns:
+Long-read rows carry per-row routing columns. A row is treated as long-read when `platform` is `pacbio` or `ont`.
 
 ```csv title="samplesheet_long_read.csv"
-sample,fastq_1,input_bam,entrypoint
-SAMPLE_A,/path/to/SAMPLE_A.hifi.fastq.gz,,cleaned_fastq
-SAMPLE_B,,/path/to/SAMPLE_B.subreads.bam,subreads
+sample,fastq_1,fastq_2,input_bam,entrypoint,platform,assay,datatype,pair,concatemer,read_type,enrichment
+SAMPLE_A,/path/SAMPLE_A.hifi.fastq.gz,,,cleaned_fastq,pacbio,rca,eccdna,STUDY1,true,hifi,circleseq
+SAMPLE_B,,,/path/SAMPLE_B.subreads.bam,subreads,pacbio,wgs,gdna,STUDY1,false,hifi,none
+SAMPLE_C,/path/SAMPLE_C.fastq.gz,,,cleaned_fastq,ont,rca,eccdna,STUDY2,true,ont,other
+SAMPLE_D,/path/SAMPLE_D.fastq.gz,,,cleaned_fastq,pacbio,ciderseq,eccdna,STUDY3,false,clr,ciderseq
 ```
 
-| Column       | Description                                                                                                                                                                            |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`     | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1`    | Full path to the long-read FastQ file (optional if `input_bam` is given).                                                                                                              |
-| `input_bam`  | Full path to a raw PacBio subreads BAM (optional if `fastq_1` is given, only for `entrypoint=subreads`).                                                                               |
-| `entrypoint` | Input entry point: `cleaned_fastq` (already QC'ed FastQ), `raw_fastq`, `hifi_bam`, or `subreads`.                                                                                      |
+| Column                  | Description                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `sample`                | Sample identifier.                                                                                                                   |
+| `fastq_1` / `input_bam` | Path to the long-read FASTQ or raw BAM (one of the two).                                                                             |
+| `entrypoint`            | `cleaned_fastq` (already QC'ed FASTQ), `raw_fastq`, `hifi_bam`, or `subreads` (raw PacBio subreads BAM). Defaults to `--entrypoint`. |
+| `platform`              | `pacbio` or `ont`.                                                                                                                   |
+| `assay`                 | `wgs`, `rca`, `ciderseq`, `enriched` (mandatory for long-read rows; `--assay` can backfill it).                                      |
+| `datatype`              | `gdna` or `eccdna`.                                                                                                                  |
+| `pair`                  | Study grouping key (nullable).                                                                                                       |
+| `concatemer`            | `true` / `false`. Controls TideHunter concatemer handling in `ecc_finder` ONT slim; only allowed when `assay=rca`.                   |
+| `read_type`             | `hifi`, `clr`, `ont`, `pe`, `se`. Selects minimap2 preset and Flye mode; `clr` must be written explicitly.                           |
+| `enrichment`            | `none`, `circleseq`, `mobilome`, `ciderseq`, `t7`, `exov`, `other` (annotation only).                                                |
 
-The long-read detection engines are selected with `--long_read_identifier` (comma-separated, default `cresil,fled,flye,eccfinder`). Add `circleseeker` to run [CircleSeeker](https://github.com/leoxqy/CircleSeeker) for comprehensive eccDNA detection from PacBio HiFi reads:
+Notes:
+
+- `assay=wgs` requires `datatype=gdna` (long-read WGS is background only and never passed to a detection engine).
+- `assay=rca` / `enriched` / `ciderseq` require `datatype=eccdna`.
+- `concatemer=true` is rejected unless `assay=rca`.
+- Ready-made tables in this repository: `samplesheets/circdna_tgs_clean.csv` (master long-read table), `samplesheets/circdnalr_{Species}_long_read.csv` (per-species), `samplesheets/circdna_representative.csv` (31-sample mixed representative set), `samplesheets/ciderseq_prod.csv` (CIDER-Seq2 row).
+
+## Routing model
+
+Routing is validated both in `bin/check_samplesheet.py` and in `workflows/circdna.nf`. Missing optional fields are filled with defaults:
+
+| Field        | Values                                                                   | Role                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`   | `illumina` / `pacbio` / `ont`                                            | Preprocessing chain (per row; mixed tables allowed). If absent, defaults to `illumina`, or the legacy `--protocol` value when provided. |
+| `assay`      | `wgs` / `circleseq` / `rca` / `ciderseq` / `enriched`                    | Experimental type → engine set. Short-read defaults: `gdna→wgs`, `eccdna→circleseq`; long-read requires an explicit value or `--assay`. |
+| `datatype`   | `gdna` / `eccdna`                                                        | Background (coverage only) vs detection. Defaults to `eccdna`, or `gdna` when `--mode reference`.                                       |
+| `pair`       | string, nullable                                                         | Study grouping key. `eccsplorer_clu_slim` joins `illumina×circleseq×eccdna` to `illumina×wgs×gdna` rows sharing the same `pair`.        |
+| `concatemer` | `true` / `false`                                                         | Long-read RCA concatemer switch (TideHunter). Default: `true` only for `assay=rca`.                                                     |
+| `read_type`  | `hifi` / `clr` / `ont` / `pe` / `se`                                     | minimap2 preset / Flye mode. Long-read default: `ont` for `platform=ont`, `hifi` otherwise.                                             |
+| `enrichment` | `none` / `circleseq` / `mobilome` / `ciderseq` / `t7` / `exov` / `other` | Annotation only; never routed on.                                                                                                       |
+
+Valid `platform × assay × datatype` combinations:
+
+- `illumina`: `wgs + gdna`, `circleseq + eccdna` (Illumina RCA must be written as `circleseq`).
+- `pacbio` / `ont`: `wgs + gdna`, `rca + eccdna`, `enriched + eccdna`, `ciderseq + eccdna`.
+
+`--mode` is no longer a master switch: it only backfills `datatype` when rows do not specify it (`reference → gdna`, `eccdna → eccdna`).
+
+## Running the pipeline
+
+### Short-read eccDNA detection
 
 ```bash
-nextflow run nf-core/circdna --input samplesheet_long_read.csv --outdir <OUTDIR> \
-    --fasta <reference.fa> --input_format FASTQ \
-    --protocol pacbio --entrypoint cleaned_fastq \
-    --long_read_identifier cresil,fled,flye,eccfinder,circleseeker \
+nextflow run main.nf \
+    --input samplesheets/circdna_representative.csv \
+    --input_format FASTQ \
+    --fasta /path/to/reference.fa \
+    --outdir results \
+    --circle_identifier circexplorer2,circle_finder,circle_map_realign,circle_map_repeats \
     -profile docker
 ```
 
-Engine outputs are written per engine under their native output directories; CircleSeeker results are written to `results/long_read/circleseeker/<SAMPLE>/`.
+Without `--circle_identifier`, eccDNA rows run the default `ECCDNA_MODE` path: BAM preprocessing → `mosdepth` → Circle-Map (`ReadExtractor` → `Realign` + `Repeats`).
 
-Add `ciderseq` to run the [CIDER-Seq2](https://github.com/devang-mehta/ciderseq2) five-step pipeline (separate → align → deconcatenate → annotate → phase) on long reads. CIDER-Seq2 is configured through a config JSON and its databases:
+`--genome` can be used instead of `--fasta` when the genome is defined in `conf/server.config` (the PlanteccDNADB plant genomes) or `conf/igenomes.config`.
+
+### Long-read detection
 
 ```bash
-nextflow run nf-core/circdna --input samplesheet_long_read.csv --outdir <OUTDIR> \
-    --fasta <reference.fa> --input_format FASTQ \
-    --protocol pacbio --entrypoint cleaned_fastq \
+nextflow run main.nf \
+    --input samplesheets/circdnalr_Arabidopsis_thaliana_long_read.csv \
+    --input_format FASTQ \
+    --fasta /path/to/reference.fa \
+    --outdir results \
+    --long_read_identifier cresil,fled,flye,eccfinder \
+    --eccfinder_mode map \
+    -profile server
+```
+
+Engines (`--long_read_identifier`, comma-separated):
+
+| Identifier     | Engine                                                                     | Applies to                                       |
+| -------------- | -------------------------------------------------------------------------- | ------------------------------------------------ | ------ | ------------------------- |
+| `cresil`       | CReSIL (trim → identify / identify_wgls → annotate → visualize)            | ONT rows with `assay=rca` or `enriched`          |
+| `fled`         | FLED                                                                       | `assay=rca` or `enriched`                        |
+| `flye`         | Flye assembly + circular-contig remap (`minimap2 -x asm5`) + collapse + QC | `assay=rca` or `enriched`                        |
+| `eccfinder`    | ecc_finder ONT slim (`--eccfinder_mode map                                 | asm                                              | both`) | `assay=rca` or `enriched` |
+| `circleseeker` | CircleSeeker (CtcReads-Caller + SplitReads-Caller)                         | `assay=rca`, `concatemer=true`, `read_type=hifi` |
+| `ciderseq`     | CIDER-Seq2 (separate → align → deconcat → annotate → phase)                | `assay=ciderseq`                                 |
+
+- Default: `cresil,fled,flye,eccfinder`.
+- Use `--long_read_identifier ''` for a WGS-only background table (no engine runs).
+- `--eccfinder_mode`: `map` (default), `asm` (adds TideHunter consensus → cd-hit-est → remap), or `both`.
+
+#### CircleSeeker
+
+```bash
+nextflow run main.nf \
+    --input samplesheets/circdnalr_Alopecurus_myosuroides_long_read.csv \
+    --input_format FASTQ --fasta reference.fa --outdir results \
+    --long_read_identifier cresil,fled,flye,eccfinder,circleseeker \
+    -profile server -c conf/large_genome.config
+```
+
+CircleSeeker only runs for rows with `assay=rca`, `concatemer=true` and `read_type=hifi`. Results are written to `results/long_read/circleseeker/<SAMPLE>/`.
+
+#### CIDER-Seq2
+
+CIDER-Seq2 needs a config JSON and its databases:
+
+```bash
+nextflow run main.nf \
+    --input samplesheets/ciderseq_prod.csv \
+    --input_format FASTQ --fasta reference.fa --outdir results \
     --long_read_identifier ciderseq \
     --ciderseq_config <ciderseq_config.json> \
     --ciderseq_blastdb <blastn_db_dir> \
@@ -145,187 +207,158 @@ nextflow run nf-core/circdna --input samplesheet_long_read.csv --outdir <OUTDIR>
     -profile docker
 ```
 
-The `--ciderseq_config` file (see the `examples/ciderseq_config.json` shipped with CIDER-Seq2) holds the blast database path, the align target genomes, the protein database and the phasing parameters. File paths inside the config are re-resolved by basename inside `--ciderseq_blastdb` / `--ciderseq_align_targets` / `--ciderseq_protein_db`, so the config can be reused across machines. Each of the five steps runs as an independent Nextflow process and can be resumed separately. Results are written to `results/long_read/ciderseq/<SAMPLE>/{separate,align,deconcat,annotate,phase}/`. If `--ciderseq_host_genome` is provided, the deconcatenated outputs are additionally screened against the host genome with `cs-eccDNA.py` (`results/long_read/ciderseq/<SAMPLE>/eccdna/`).
+File paths inside the config are re-resolved by basename inside `--ciderseq_blastdb` / `--ciderseq_align_targets` / `--ciderseq_protein_db`. Each of the five steps is an independent Nextflow process and can be resumed separately. Results go to `results/long_read/ciderseq/<SAMPLE>/{separate,align,deconcat,annotate,phase}/`. With `--ciderseq_host_genome`, deconcatenated monomers are also screened against the host genome with `cs-eccDNA.py` (`results/long_read/ciderseq/<SAMPLE>/eccdna/`).
 
-The typical command for running the pipeline is as follows:
+### Short-read identifiers
 
-```bash
-nextflow run nf-core/circdna --input ./samplesheet.csv --outdir ./results --genome GRCh37 -profile docker
-```
+| Group     | Identifier                                                            | Tool / subworkflow                                                                                    |
+| --------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Legacy    | `circexplorer2`                                                       | CIRCexplorer2 parse                                                                                   |
+| Legacy    | `circle_map_realign` / `circle_map_repeats`                           | Circle-Map realign / repeats                                                                          |
+| Legacy    | `circle_finder`                                                       | Circle-Finder                                                                                         |
+| Legacy    | `find_circ`                                                           | find_circ (`--noncanonical`, CIRCULAR rows only)                                                      |
+| Legacy    | `unicycler`                                                           | Unicycler + Minimap2 (FASTQ only)                                                                     |
+| Legacy    | `ampliconarchitect`                                                   | AmpliconSuite / CNVkit (WGS only; needs `--mosek_license_dir`, `--aa_data_repo`, `--reference_build`) |
+| Black-box | `eccsplorer`                                                          | ECCsplorer; gDNA control paired by `pair`                                                             |
+| Black-box | `ecc_finder_map_sr` / `ecc_finder_asm_sr`                             | ecc_finder map/asm for short reads                                                                    |
+| Black-box | `ecc_finder_map_ont` / `ecc_finder_asm_ont`                           | ecc_finder map/asm for long reads                                                                     |
+| Slim      | `eccsplorer_map_slim` / `eccsplorer_clu_slim` / `eccsplorer_all_slim` | Modular ECCsplorer (segemehl+haarz / RepeatExplorer2 clu / comparative all)                           |
+| Slim      | `ecc_finder_map_sr_slim` / `ecc_finder_asm_sr_slim`                   | Modular ecc_finder short-read chain                                                                   |
+| Slim      | `ecc_finder_map_ont_slim` / `ecc_finder_asm_ont_slim`                 | Long-read rows only (short-read run exits with an error)                                              |
 
-This will launch the pipeline with the `docker` configuration profile. See below for more information about profiles.
+### Large genomes (chromosomes > ~512 Mb)
 
-Note that the pipeline will create the following files in your working directory:
-
-```bash
-work                # Directory containing the nextflow working files
-<OUTDIR>            # Finished results in specified location (defined with --outdir)
-.nextflow_log       # Log file from Nextflow
-# Other nextflow hidden files, eg. history of pipeline runs and old logs.
-```
-
-:::note
-When using `-profile server`, all intermediate outputs are retained in `<OUTDIR>` and `work/` is automatically removed after a successful run. Processes without a dedicated output path are copied under `<OUTDIR>/intermediate/<process-path>/`.
-:::
-
-:::tip
-If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
-:::
-
-Pipeline settings can be provided in a `yaml` or `json` file via `-params-file <file>`.
-
-:::warning
-Do not use `-c <file>` to specify parameters as this will result in errors. Custom config files specified with `-c` must only be used for [tuning process resource specifications](https://nf-co.re/docs/usage/configuration#tuning-workflow-resources), other infrastructural tweaks (such as output directories), or module arguments (args).
-:::
-
-The above pipeline run specified with a params file in yaml format:
+`samtools index` / BAI cannot represent coordinates above ~512 Mb. For genomes such as _Triticum aestivum_, _Cryptomeria japonica_, _Alopecurus myosuroides_ or _Tragopogon porrifolius_ hap1, append:
 
 ```bash
-nextflow run nf-core/circdna -profile docker -params-file params.yaml
+-c conf/large_genome.config
 ```
 
-with `params.yaml` containing:
+This sets `params.use_csi_index = true` and overrides every `SAMTOOLS_INDEX` instance to emit CSI indexes.
+
+### Profiles
+
+| Profile                                                                                                                                                              | Description                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test`                                                                                                                                                               | CI test profile (small dataset, docker).                                                                                                                                                                                                                     |
+| `test_full`                                                                                                                                                          | Full-size test profile.                                                                                                                                                                                                                                      |
+| `test_local`                                                                                                                                                         | Local short-read eccDNA test (small resources).                                                                                                                                                                                                              |
+| `test_local_gdna`                                                                                                                                                    | Local gDNA / reference-mode test.                                                                                                                                                                                                                            |
+| `test_bam_local`                                                                                                                                                     | Local BAM-input test.                                                                                                                                                                                                                                        |
+| `test_nanopore_lr`                                                                                                                                                   | ONT long-read test.                                                                                                                                                                                                                                          |
+| `test_pacbio_lr`                                                                                                                                                     | PacBio long-read test.                                                                                                                                                                                                                                       |
+| `test_lr_wgs`                                                                                                                                                        | Long-read WGS background test.                                                                                                                                                                                                                               |
+| `test_mixed_sr` / `test_mixed_assay`                                                                                                                                 | Mixed-samplesheet tests.                                                                                                                                                                                                                                     |
+| `test_ciderseq_local`                                                                                                                                                | CIDER-Seq2 local test.                                                                                                                                                                                                                                       |
+| `test_AA` / `test_AA_local`                                                                                                                                          | AmpliconArchitect tests (`--aa_data_repo`, `--mosek_license_dir`).                                                                                                                                                                                           |
+| `server`                                                                                                                                                             | Production profile: defines the PlanteccDNADB plant genomes (`fasta_base_path`), default `circle_identifier`, keeps all intermediates (`save_* = true`, `save_all_intermediates = true`) and sets `cleanup = true` (removes `work/` after a successful run). |
+| `docker` / `singularity` / `apptainer` / `conda` / `mamba` / `podman` / `shifter` / `charliecloud` / `gpu` / `arm64` / `emulate_amd64` / `wave` / `gitpod` / `debug` | Generic execution profiles inherited from the nf-core template.                                                                                                                                                                                              |
+
+### Key parameters
+
+| Parameter                                                                                                                                                                                                                                                      | Default                      | Description                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--input`                                                                                                                                                                                                                                                      | —                            | Samplesheet file.                                                                                       |
+| `--input_format`                                                                                                                                                                                                                                               | —                            | `FASTQ` or `BAM` (uppercase, mandatory).                                                                |
+| `--fasta`                                                                                                                                                                                                                                                      | —                            | Reference genome FASTA.                                                                                 |
+| `--genome`                                                                                                                                                                                                                                                     | —                            | Genome key from `conf/server.config` / `conf/igenomes.config`.                                          |
+| `--mode`                                                                                                                                                                                                                                                       | `eccdna`                     | `eccdna` or `reference` (backfills `datatype` when rows omit it).                                       |
+| `--circle_identifier`                                                                                                                                                                                                                                          | `null`                       | Short-read identifiers (comma-separated).                                                               |
+| `--long_read_identifier`                                                                                                                                                                                                                                       | `cresil,fled,flye,eccfinder` | Long-read engines (comma-separated).                                                                    |
+| `--eccfinder_mode`                                                                                                                                                                                                                                             | `map`                        | `map`, `asm`, `both`.                                                                                   |
+| `--assay`                                                                                                                                                                                                                                                      | `null`                       | Backfill `assay` for long-read rows without one.                                                        |
+| `--entrypoint`                                                                                                                                                                                                                                                 | `cleaned_fastq`              | Default long-read entry point.                                                                          |
+| `--protocol`                                                                                                                                                                                                                                                   | `short_read`                 | Legacy platform fallback when a row has no `platform` column.                                           |
+| `--primers`                                                                                                                                                                                                                                                    | `null`                       | Primer FASTA for ONT Pychopper.                                                                         |
+| `--ccs_chunk_size`                                                                                                                                                                                                                                             | `2`                          | PacBio PBCCS chunk size in GB.                                                                          |
+| `--bwa_index`                                                                                                                                                                                                                                                  | `null`                       | Pre-built BWA index directory (skips `BWA_INDEX`).                                                      |
+| `--skip_qc` / `--skip_trimming`                                                                                                                                                                                                                                | `false`                      | Skip FastQC / Trim Galore on short reads.                                                               |
+| `--skip_long_read_qc`                                                                                                                                                                                                                                          | `false`                      | Skip NanoPlot on long reads.                                                                            |
+| `--skip_markduplicates`                                                                                                                                                                                                                                        | `false`                      | Skip Picard MarkDuplicates.                                                                             |
+| `--keep_duplicates`                                                                                                                                                                                                                                            | `true`                       | Keep duplicates (`0x400`) for downstream callers; set `false` to pass `samtools view -F 0x0400` output. |
+| `--use_csi_index`                                                                                                                                                                                                                                              | `false`                      | CSI indexing (enabled by `conf/large_genome.config`).                                                   |
+| `--remap_min_mapq` / `--remap_max_gap`                                                                                                                                                                                                                         | `20` / `100`                 | `collapse_circle_alignments.py` parameters for assembled-circle remapping.                              |
+| `--repeat_gff`                                                                                                                                                                                                                                                 | `null`                       | Reference repeat annotation (optional).                                                                 |
+| `--save_long_read_intermediate`                                                                                                                                                                                                                                | `false`                      | Publish long-read preprocessing / mapping intermediates.                                                |
+| `--save_reference` / `--save_trimmed` / `--save_merged_fastq` / `--save_markduplicates_bam` / `--save_sorted_bam` / `--save_circle_map_intermediate` / `--save_circle_finder_intermediate` / `--save_find_circ_intermediate` / `--save_unicycler_intermediate` | `false`                      | Intermediate-output switches (all `true` in `-profile server`).                                         |
+| `--eccsplorer_*`                                                                                                                                                                                                                                               | see `nextflow.config`        | ECCsplorer slim parameters (`eccsplorer_taxon=vir`, `eccsplorer_window_size=100`, …).                   |
+| `--eccfinder_*`                                                                                                                                                                                                                                                | see `nextflow.config`        | ecc_finder slim parameters (peak length, max p-value, ONT minimum read/coverage, …).                    |
+| `--ciderseq_config` / `--ciderseq_blastdb` / `--ciderseq_align_targets` / `--ciderseq_protein_db` / `--ciderseq_host_genome`                                                                                                                                   | `null`                       | CIDER-Seq2 configuration and databases.                                                                 |
+| `--aa_data_repo` / `--mosek_license_dir` / `--reference_build`                                                                                                                                                                                                 | `null`                       | AmpliconArchitect requirements.                                                                         |
+| `--outdir`                                                                                                                                                                                                                                                     | —                            | Output directory.                                                                                       |
+| `--publish_dir_mode`                                                                                                                                                                                                                                           | `copy`                       | How outputs are published.                                                                              |
+
+### Running with a params file
+
+Pipeline settings can be provided in a `yaml` or `json` file via `-params-file <file>`:
+
+```bash
+nextflow run main.nf -profile docker -params-file params.yaml
+```
+
+with `params.yaml` containing e.g.:
 
 ```yaml
-input: './samplesheet.csv'
-outdir: './results/'
-genome: 'GRCh37'
-<...>
+input: "./samplesheet.csv"
+outdir: "./results/"
+fasta: "/path/reference.fa"
+input_format: "FASTQ"
+circle_identifier: "circexplorer2,circle_finder,circle_map_realign,circle_map_repeats"
 ```
 
-You can also generate such `YAML`/`JSON` files via [nf-core/launch](https://nf-co.re/launch).
+### Server profile and intermediates
+
+When using `-profile server` (`conf/server.config`):
+
+- `save_reference`, `save_trimmed`, `save_merged_fastq`, `save_markduplicates_bam`, `save_sorted_bam`, `save_circle_map_intermediate`, `save_circle_finder_intermediate`, `save_unicycler_intermediate`, `save_long_read_intermediate`, `save_all_intermediates` are all `true`.
+- Processes without a dedicated `publishDir` copy their outputs to `<outdir>/intermediate/<process-path>/`.
+- `cleanup = true` removes `work/` after a successful run. Failed runs are not cleaned. Use `nextflow clean -f -before <run_name>` to remove old caches, or override `cleanup=false` temporarily when `-resume` is needed.
 
 ### Updating the pipeline
 
-When you run the above command, Nextflow automatically pulls the pipeline code from GitHub and stores it as a cached version. When running the pipeline after this, it will always use the cached version if available - even if the pipeline has been updated since. To make sure that you're running the latest version of the pipeline, make sure that you regularly update the cached version of the pipeline:
-
-```bash
-nextflow pull nf-core/circdna
-```
+The pipeline is normally run from a local checkout (`nextflow run ./path/to/main.nf ...`). Use `-r <version>` to pin a release when running from GitHub.
 
 ### Reproducibility
 
-It is a good idea to specify a pipeline version when running the pipeline on your data. This ensures that a specific version of the pipeline code and software are used when you run your pipeline. If you keep using the same tag, you'll be running the same version of the pipeline, even if there have been changes to the code since.
-
-First, go to the [nf-core/circdna releases page](https://github.com/nf-core/circdna/releases) and find the latest pipeline version - numeric only (eg. `1.3.1`). Then specify this when running the pipeline with `-r` (one hyphen) - eg. `-r 1.3.1`. Of course, you can switch to another version by changing the number after the `-r` flag.
-
-This version number will be logged in reports when you run the pipeline, so that you'll know what you used when you look back in the future. For example, at the bottom of the MultiQC reports.
-
-To further assist in reproducbility, you can use share and re-use [parameter files](#running-the-pipeline) to repeat pipeline runs with the same settings without having to write out a command with every single parameter.
-
-:::tip
-If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
-:::
+Specify a pipeline version (`-r`) and keep the `params.json` / `software versions` files written to `pipeline_info/` for each run.
 
 ## Core Nextflow arguments
 
-:::note
-These options are part of Nextflow and use a _single_ hyphen (pipeline parameters use a double-hyphen).
-:::
+> [!NOTE]
+> These options are part of Nextflow and use a _single_ hyphen (pipeline parameters use a double-hyphen).
 
 ### `-profile`
 
-Use this parameter to choose a configuration profile. Profiles can give configuration presets for different compute environments.
+Use this parameter to choose a configuration profile. Multiple profiles can be loaded: `-profile test,docker` (order matters; later profiles overwrite earlier ones).
 
-Several generic profiles are bundled with the pipeline which instruct the pipeline to use software packaged using different methods (Docker, Singularity, Podman, Shifter, Charliecloud, Apptainer, Conda) - see below.
-
-:::info
-We highly recommend the use of Docker or Singularity containers for full pipeline reproducibility, however when this is not possible, Conda is also supported.
-:::
-
-The pipeline also dynamically loads configurations from [https://github.com/nf-core/configs](https://github.com/nf-core/configs) when it runs, making multiple config profiles for various institutional clusters available at run time. For more information and to see if your system is available in these configs please see the [nf-core/configs documentation](https://github.com/nf-core/configs#documentation).
-
-Note that multiple profiles can be loaded, for example: `-profile test,docker` - the order of arguments is important!
-They are loaded in sequence, so later profiles can overwrite earlier profiles.
-
-If `-profile` is not specified, the pipeline will run locally and expect all software to be installed and available on the `PATH`. This is _not_ recommended, since it can lead to different results on different machines dependent on the computer enviroment.
-
-- `test`
-  - A profile with a complete configuration for automated testing
-  - Includes links to test data so needs no other parameters
-- `docker`
-  - A generic configuration profile to be used with [Docker](https://docker.com/)
-- `singularity`
-  - A generic configuration profile to be used with [Singularity](https://sylabs.io/docs/)
-- `podman`
-  - A generic configuration profile to be used with [Podman](https://podman.io/)
-- `shifter`
-  - A generic configuration profile to be used with [Shifter](https://nersc.gitlab.io/development/shifter/how-to-use/)
-- `charliecloud`
-  - A generic configuration profile to be used with [Charliecloud](https://hpc.github.io/charliecloud/)
-- `apptainer`
-  - A generic configuration profile to be used with [Apptainer](https://apptainer.org/)
-- `conda`
-  - A generic configuration profile to be used with [Conda](https://conda.io/docs/). Please only use Conda as a last resort i.e. when it's not possible to run the pipeline with Docker, Singularity, Podman, Shifter or Charliecloud.
-- `test`
-  - A profile with a complete configuration for automated testing
-  - Includes links to test data so needs no other parameters
-- `test_AA`
-  - A profile with a complete configuration for automated testing of the AmpliconArchitect branch
-  - Includes links to test data so needs no other parameters
+If `-profile` is not specified the pipeline runs locally and expects all software on `PATH` (not recommended).
 
 ### `-resume`
 
-Specify this when restarting a pipeline. Nextflow will use cached results from any pipeline steps where the inputs are the same, continuing from where it got to previously. For input to be considered the same, not only the names must be identical but the files' contents as well. For more info about this parameter, see [this blog post](https://www.nextflow.io/blog/2019/demystifying-nextflow-resume.html).
-
-You can also supply a run name to resume a specific run: `-resume [run-name]`. Use the `nextflow log` command to show previous run names.
+Restart a pipeline and reuse cached results for identical inputs. You can also supply a run name: `-resume [run-name]` (use `nextflow log` to list previous run names).
 
 ### `-c`
 
-Specify the path to a specific config file (this is a core Nextflow command). See the [nf-core website documentation](https://nf-co.re/usage/configuration) for more information.
+Specify a config file (e.g. `conf/large_genome.config`). Do not pass parameters through `-c`; use the CLI or `-params-file`.
 
 ## Custom configuration
 
 ### Resource requests
 
-Whilst the default requirements set within the pipeline will hopefully work for most people and with most input data, you may find that you want to customise the compute resources that the pipeline requests. Each step in the pipeline has a default set of requirements for number of CPUs, memory and time. For most of the steps in the pipeline, if the job exits with any of the error codes specified [here](https://github.com/nf-core/rnaseq/blob/4c27ef5610c87db00c3c5a3eed10b1d161abf575/conf/base.config#L18) it will automatically be resubmitted with higher requests (2 x original, then 3 x original). If it still fails after the third attempt then the pipeline execution is stopped.
+Default resource requests are defined in `conf/base.config` (labels `process_single`, `process_low`, `process_medium`, `process_high`, `process_high_memory`, …), with `withName` overrides in `conf/base.config` and `conf/modules.config` for heavy steps (e.g. `PBCCS`, `CRESIL_IDENTIFY`, `FLYE`, `ECC_FINDER_ASM_*`). Adjust them in a custom config passed with `-c`.
 
-To change the resource requests, please see the [max resources](https://nf-co.re/docs/usage/configuration#max-resources) and [tuning workflow resources](https://nf-co.re/docs/usage/configuration#tuning-workflow-resources) section of the nf-core website.
+### Custom tool arguments
 
-````bash
-[62/149eb0] NOTE: Process `NFCORE_RNASEQ:RNASEQ:ALIGN_STAR:STAR_ALIGN (WT_REP1)` terminated with an error exit status (137) -- Execution is retried (1)
-Error executing process > 'NFCORE_RNASEQ:RNASEQ:ALIGN_STAR:STAR_ALIGN (WT_REP1)'
-
-In some cases you may wish to change which container or conda environment a step of the pipeline uses for a particular tool. By default nf-core pipelines use containers and software from the [biocontainers](https://biocontainers.pro/) or [bioconda](https://bioconda.github.io/) projects. However in some cases the pipeline specified version maybe out of date.
-
-To use a different container from the default container or conda environment specified in a pipeline, please see the [updating tool versions](https://nf-co.re/docs/usage/configuration#updating-tool-versions) section of the nf-core website.
-
-### Custom Tool Arguments
-
-A pipeline might not always support every possible argument or option of a particular tool used in pipeline. Fortunately, nf-core pipelines provide some freedom to users to insert additional parameters that the pipeline does not include by default.
-
-To learn how to provide additional arguments to a particular tool of the pipeline, please see the [customising tool arguments](https://nf-co.re/docs/usage/configuration#customising-tool-arguments) section of the nf-core website.
-
-### nf-core/configs
-
-In most cases, you will only need to create a custom config as a one-off but if you and others within your organisation are likely to be running nf-core pipelines regularly and need to use the same settings regularly it may be a good idea to request that your custom config file is uploaded to the `nf-core/configs` git repository. Before you do this please can you test that the config file works with your pipeline of choice using the `-c` parameter. You can then create a pull request to the `nf-core/configs` repository with the addition of your config file, associated documentation file (see examples in [`nf-core/configs/docs`](https://github.com/nf-core/configs/tree/master/docs)), and amending [`nfcore_custom.config`](https://github.com/nf-core/configs/blob/master/nfcore_custom.config) to include your custom profile.
-
-See the main [Nextflow documentation](https://www.nextflow.io/docs/latest/config.html) for more information about creating your own configuration files.
-
-If you have any questions or issues please send us a message on [Slack](https://nf-co.re/join/slack) on the [`#configs` channel](https://nfcore.slack.com/channels/configs).
-
-## Azure Resource Requests
-
-To be used with the `azurebatch` profile by specifying the `-profile azurebatch`.
-We recommend providing a compute `params.vm_type` of `Standard_D16_v3` VMs by default but these options can be changed if required.
-
-Note that the choice of VM size depends on your quota and the overall workload during the analysis.
-For a thorough list, please refer the [Azure Sizes for virtual machines in Azure](https://docs.microsoft.com/en-us/azure/virtual-machines/sizes).
+Per-process `ext.args` are set in `conf/modules.config`.
 
 ## Running in the background
 
-Nextflow handles job submissions and supervises the running jobs. The Nextflow process must run until the pipeline is finished.
-
-The Nextflow `-bg` flag launches Nextflow in the background, detached from your terminal so that the workflow does not stop if you log out of your session. The logs are saved to a file.
-
-Alternatively, you can use `screen` / `tmux` or similar tool to create a detached session which you can log back into at a later time.
-Some HPC setups also allow you to run nextflow within a cluster job submitted your job scheduler (from where it submits more jobs).
+Nextflow handles job submissions and supervises running jobs. Use `-bg` to launch in the background, or run inside `screen` / `tmux`. See [SERVER_RUN_GUIDE.md](../SERVER_RUN_GUIDE.md) for the production screen workflow.
 
 ## Nextflow memory requirements
 
-In some cases, the Nextflow Java virtual machines can start to request a large amount of memory.
-We recommend adding the following line to your environment to limit this (typically in `~/.bashrc` or `~./bash_profile`):
+Limit the JVM heap when running on shared machines, e.g.:
 
 ```bash
-NXF_OPTS='-Xms1g -Xmx4g'
-````
+export NXF_OPTS='-Xms1g -Xmx4g'
+```

@@ -1,10 +1,10 @@
-# nf-core/circdna: Output
+# eccdnaPipline: Output
 
 ## Introduction
 
 This document describes the output produced by the pipeline. Most of the plots are taken from the MultiQC report, which summarises results at the end of the pipeline.
 
-The directories listed below will be created in the results directory after the pipeline has finished. All paths are relative to the top-level results directory.
+The directories listed below will be created in the results directory after the pipeline has finished. All paths are relative to the top-level results directory (`--outdir`).
 
 ### Server profile intermediate outputs
 
@@ -15,18 +15,33 @@ When running with `-profile server`, `conf/server.config` enables all `save_*` i
 The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes data using the following steps:
 
 - [FastQC](#fastqc) - Raw read QC
-- [MultiQC](#multiqc) - Aggregate report describing results and QC from the whole pipeline
-- [Pipeline information](#pipeline-information) - Report metrics generated during the workflow execution
-- [TrimGalore](#trimgalore) - Read Trimming
+- [TrimGalore](#trimgalore) - Read trimming
 - [BWA](#bwa) - Read mapping to reference genome
 - [Samtools](#samtools) - Sorting, indexing, filtering & stats generation of BAM file
-- [Circle-Map Realign](#circle-map-realign) - Identifies putative circular DNA junctions
-- [Circle-Map Repeats](#circle-map-repeats) - Identifies putative repetitive circular DNA
-- [CIRCexplorer2](#circexplorer2) - Identifies putative circular DNA junctions
-- [Circle_finder](#circle_finder) - Identifies putative circular DNA junctions
-- [AmpliconArchitect](#ampliconarchitect) - Reconstruct the structure of focally amplified regions
-- [Unicycler](#unicycler) - DeNovo Alignment of circular DNAs
-- [CircleSeeker](#circleseeker) - Long-read (PacBio HiFi) eccDNA detection
+- [MarkDuplicates](#mark-duplicates) - Duplicate tagging / filtering
+- [Mosdepth](#mosdepth) - Coverage tracks for gDNA background and eccDNA samples
+- [MultiQC](#multiqc) - Aggregate report describing results and QC from the whole pipeline
+- [Pipeline information](#pipeline-information) - Report metrics generated during the workflow execution
+- Short-read detection branches:
+  - [Circle-Map Realign / Repeats](#circle_map_realign) (default `ECCDNA_MODE`)
+  - [CIRCexplorer2](#circexplorer2)
+  - [Circle_finder](#circle_finder)
+  - [find_circ](#find_circ)
+  - [Unicycler](#unicycler)
+  - [AmpliconArchitect](#ampliconarchitect)
+  - [ECCsplorer](#eccsplorer)
+  - [ecc_finder (black-box)](#ecc-finder-black-box)
+  - [ECCsplorer slim](#eccsplorer-slim)
+  - [ecc_finder slim (short-read)](#ecc-finder-slim-short-read)
+- Long-read branch:
+  - [Long-read preprocessing](#long-read-preprocessing)
+  - [Long-read WGS background](#long-read-wgs-background)
+  - [CReSIL](#cresil)
+  - [FLED](#fled)
+  - [Flye + circular-contig remapping](#flye-circular-contig-remapping)
+  - [ecc_finder ONT slim](#ecc-finder-ont-slim)
+  - [CircleSeeker](#circleseeker)
+  - [CIDER-Seq2](#ciderseq2)
 
 ## General Tools
 
@@ -35,16 +50,16 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes d
 <details markdown="1">
 <summary>Output files</summary>
 
-- `fastqc/`
+- `reports/fastqc/`
   - `*_fastqc.html`: FastQC report containing quality metrics.
   - `*_fastqc.zip`: Zip archive containing the FastQC report, tab-delimited data file and plot images.
 
 </details>
 
-[FastQC](http://www.bioinformatics.babraham.ac.uk/projects/fastqc/) gives general quality metrics about your sequenced reads. It provides information about the quality score distribution across your reads, per base sequence content (%A/T/G/C), adapter contamination and overrepresented sequences. For further reading and documentation see the [FastQC help pages](http://www.bioinformatics.babraham.ac.uk/projects/fastqc/Help/).
+[FastQC](http://www.bioinformatics.babraham.ac.uk/projects/fastqc/) gives general quality metrics about your sequenced reads. For further reading and documentation see the [FastQC help pages](http://www.bioinformatics.babraham.ac.uk/projects/fastqc/Help/).
 
 :::note
-The FastQC plots displayed in the MultiQC report shows _untrimmed_ reads. They may contain adapter sequence and potentially regions with low quality.
+The FastQC plots displayed in the MultiQC report show _untrimmed_ reads. They may contain adapter sequence and potentially regions with low quality.
 :::
 
 ### TrimGalore
@@ -53,92 +68,58 @@ The FastQC plots displayed in the MultiQC report shows _untrimmed_ reads. They m
 <summary>Output files</summary>
 
 - `trimgalore/`
-  - `*_trimming_report.txt`: Trimgalore trimming report.
-  - `fastqc/*_fastqc.zip`: Zip archive containing the FastQC report, tab-delimited data file and plot images.
+  - `*_trimming_report.txt`: Trim Galore! trimming report.
+  - `fastqc/*_fastqc.zip`: Zip archive containing the FastQC report.
   - `fastqc/*_fastqc.html`: FastQC report containing quality metrics.
 
 </details>
 
-[TrimGalore](https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/) combines the trimming tool [Cutadapt](https://cutadapt.readthedocs.io/en/stable/) for the removal of adapter sequences, primers and other unwanted sequences with the quality control tool [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)
-
-### Flye circular-contig remapping
-
-Flye assembly circularity does not provide genomic coordinates. For ONT/PacBio RCA or enriched samples, the workflow reads `assembly_info.txt`, extracts only contigs with `circ.=Y`, and maps those assembled contigs back to the reference with `minimap2 -x asm5`. Other callers using `REMAP_ASSEMBLED_CIRCLES` retain their read-type-specific presets.
-
-**Output directory: `results/long_read/flye_minimap2_asm5/[SAMPLE]/`**
-
-- `[SAMPLE].circ_ids.txt`: contig IDs selected by `circ.=Y`.
-- `[SAMPLE].flye_circ.fasta`: the corresponding assembled circular-contig sequences.
-- `[SAMPLE].bam` and its BAI/CSI index: sorted reference-genome alignments.
-- `[SAMPLE]_all.bed`: BED6 alignments retaining original contig IDs in column 4.
-- `[SAMPLE].collapsed.bed`: BED7 genomic candidate loci after MAPQ filtering and existing coordinate collapsing; column 7 is contig/query support, not raw read support.
-- `[SAMPLE].remap_qc.tsv`: total, circular, extracted, mapped, high-MAPQ and unmapped contig counts, collapsed locus count, and empty-result status.
-
-The original assembly remains under `results/long_read/flye/[SAMPLE]/`. Historical REMAP outputs are not overwritten.
-
-Remapping uses the same reference recorded for the original run. Coordinates follow that reference's sequence naming, which is the naming used by the accompanying annotation GFF — e.g. `Alopecurus_myosuroides_v1.fa` yields `Chr0`–`Chr7` (NCBI `CM054057`–`CM054063` are the same assembly under different names), and `Nicotiana_benthamiana_v1.fa` yields `Chr1`…. A sample can therefore differ in chromosome naming from older per-caller BEDs produced against a now-retired NCBI FASTA of the same assembly; no coordinate conversion is applied.
+[Trim Galore!](https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/) combines Cutadapt adapter/quality trimming with FastQC.
 
 ### BWA
 
-[BWA](https://github.com/lh3/bwa) is a software package for mapping low-divergent sequences against a large reference genome.
+[BWA](https://github.com/lh3/bwa) maps short reads to the reference genome. With `-profile server`, `save_sorted_bam` publishes the sorted alignments under `bwa/`.
 
-Such files are intermediate and not kept in the final files delivered to users.
+**Output directory: `results/bwa/`** (when `save_sorted_bam` is enabled)
 
-<details markdown="1">
-<summary>Output files</summary>
-
-**Output directory: `results/Reports/[SAMPLE]/SamToolsStats`**
-
-- `[SAMPLE].bam`
-  - Alignment file containing information about the read alignment to the reference genome
-
-</details>
+- `[SAMPLE].bam` and index: coordinate-sorted alignments.
 
 ### Samtools
 
-#### samtools stats
-
-[samtools stats](https://www.htslib.org/doc/samtools.html) collects statistics from `BAM` files and outputs in a text format.
+#### samtools stats / flagstat / idxstats
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/Reports/[SAMPLE]/SamToolsStats`**
+**Output directory: `results/reports/samtools_stats/[SAMPLE]`**
 
-- `[SAMPLE].bam.samtools.stats.out`
-  - Raw statistics used by `MultiQC`
+- `[SAMPLE].flagstat`
+- `[SAMPLE].idxstats`
+- `[SAMPLE].stats` — raw statistics used by MultiQC
 
-Plots will show:
-
-- Alignment metrics.
+For post-MarkDuplicates BAMs: `results/reports/samtools_stats/[SAMPLE]/md/`.
 
 </details>
 
-For further reading and documentation see the [`samtools` manual](https://www.htslib.org/doc/samtools.html#COMMANDS_AND_OPTIONS)
-
 ### Mark Duplicates
 
-#### GATK MarkDuplicates
-
-By default (`skip_markduplicates = false`), `circdna` runs [GATK/Picard MarkDuplicates](https://gatk.broadinstitute.org/hc/en-us/articles/360042477492-MarkDuplicates-Picard), which locates and **tags** duplicate reads (`0x400`) in a `BAM` file.
+By default (`skip_markduplicates = false`), the pipeline runs [GATK/Picard MarkDuplicates](https://gatk.broadinstitute.org/hc/en-us/articles/360042477492-MarkDuplicates-Picard), which **tags** duplicate reads (`0x400`) in the BAM file.
 
 **Default behaviour in this fork** (`keep_duplicates = true`): downstream circle callers (CIRCexplorer2, Circle-Map, find_circ, …) receive the **`*.md.bam` with duplicates retained**. Most callers do **not** auto-drop flag `0x400`, so PCR duplicates can still contribute junction support.
 
 **Publication freeze (PlanteccDNADB v_pub):** keep this default. Comparative eccDNA tool benchmarks favour **split-read / junction filters over aggressive duplicate removal**; spot md-kept vs filtered reliability checks showed **0% verdict change**. MAPQ / unique-anchor false-positive control is applied in the **result-layer** database QC (`eccDNA_Database` tiers + reliability kit), not by changing CIRCexplorer2 / Circle-Map `ext.args` (left empty on purpose). find_circ keeps `--noncanonical` and **CIRCULAR-only** filtering in-pipeline; historical BEDs are cleaned at DB ingest (`norm` dropped).
 
-**Caller-level check (2026-11-19).** The 2026-11-02 check recounted reads at loci that had already been called. It did not re-run the callers. On 2026-11-19, Beta vulgaris `ERR6004146` (Picard `PERCENT_DUPLICATION` 0.428841) was re-called from the existing `*.md.bam` after `samtools view -F 0x400`. No re-trim and no re-alignment. Callers: CIRCexplorer2, CircleFinder, Circle-Map repeats, find_circ, with the frozen parameters. Output stayed in `eccDNA_results/Beta_vulgaris_dedup_compare/` and was not merged into the locus database. Circle-Map Realign did not start: the query-name BAM has no `.bai`, so its input channel never formed. The frozen beet directory also has no realign coordinates; the repeats BED is the Circle-Map result in the catalog.
+**Caller-level check (2026-11-19).** Beta vulgaris `ERR6004146` (Picard `PERCENT_DUPLICATION` 0.428841) was re-called from the existing `*.md.bam` after `samtools view -F 0x400`. No re-trim and no re-alignment. Callers: CIRCexplorer2, CircleFinder, Circle-Map repeats, find_circ, with the frozen parameters.
 
-| caller | kept | dedup | both ends ≤20 bp | only in the kept BAM |
-|--------|-----:|------:|-----------------:|---------------------:|
-| CIRCexplorer2 | 36,258 | 35,030 | 35,030 (96.6%) | 1,228 (3.4%; 1,091 had support 1) |
-| CircleFinder | 23,317 | 22,405 | 22,401 (96.1%) | 916 (3.9%; 781 had count 1) |
-| Circle-Map repeats | 317 | 233 | 165 (52.1%) | 152 |
-| find_circ CIRCULAR | 63 | 63 | 63 (100%) | 0 |
-| find_circ sites | 532 | 532 | 532 (100%) | 0 |
+| caller             |   kept |  dedup | both ends ≤20 bp |              only in the kept BAM |
+| ------------------ | -----: | -----: | ---------------: | --------------------------------: |
+| CIRCexplorer2      | 36,258 | 35,030 |   35,030 (96.6%) | 1,228 (3.4%; 1,091 had support 1) |
+| CircleFinder       | 23,317 | 22,405 |   22,401 (96.1%) |       916 (3.9%; 781 had count 1) |
+| Circle-Map repeats |    317 |    233 |      165 (52.1%) |                               152 |
+| find_circ CIRCULAR |     63 |     63 |        63 (100%) |                                 0 |
+| find_circ sites    |    532 |    532 |       532 (100%) |                                 0 |
 
-Support on exact CIRCexplorer2 matches fell for 8,771 calls (median 2 → 1 among those calls) and rose for none. CircleFinder counts fell for 5,750 exact matches and rose for none. find_circ coordinates were identical on both sides, including 394 sites of length 2 bp and 58/63 CIRCULAR calls ≥1 Mb. Circle-Map repeats is the caller whose interval set moves: 188/317 kept calls have a dedup partner at ≥90% reciprocal overlap, and 96 have no partner at 50% overlap. Those intervals are long (median 54 kb).
-
-Duplicate removal therefore lowers junction support and drops a few percent of singleton CIRCexplorer2 / CircleFinder calls in this 43% duplicate library. It leaves the 2 bp and multi-megabase find_circ intervals in place. The production default stays `keep_duplicates=true`. The same numbers are recorded in `eccDNA_Database/qc_md_compare/README.md`.
+Duplicate removal therefore lowers junction support and drops a few percent of singleton CIRCexplorer2 / CircleFinder calls in this 43% duplicate library. The production default stays `keep_duplicates=true`.
 
 <details markdown="1">
 <summary>Output files</summary>
@@ -148,21 +129,25 @@ Duplicate removal therefore lowers junction support and drops a few percent of s
 - `[SAMPLE].md.bam` and `[SAMPLE].md.bai`
   - MarkDuplicates-tagged BAM (duplicates kept when `keep_duplicates = true`)
 
+**Output directory: `results/markduplicates/duplicates_removed`** (only when `keep_duplicates = false`)
+
+- `[SAMPLE].md.filtered.sorted.bam` and index
+  - Duplicates removed (`samtools view -F 0x0400`)
+
 </details>
 
-For further reading see the [GATK data pre-processing best practices](https://gatk.broadinstitute.org/hc/en-us/articles/360035535912-Data-pre-processing-for-variant-discovery).
+### Mosdepth
 
-#### Samtools view - Duplicates Filtering
-
-When `keep_duplicates = false`, the pipeline filters the **MarkDuplicates-tagged** BAM with `samtools view -F 0x0400` and passes the filtered BAM to downstream callers.
+`mosdepth` (`--fast-mode --by 1000`) computes coverage for gDNA background rows (`datatype=gdna`, both short-read and long-read) and for eccDNA rows in `ECCDNA_MODE`.
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/markduplicates/duplicates_removed`**
+**Output directory: `results/mosdepth/[SAMPLE]/`**
 
-- `[SAMPLE].md.filtered.sorted.bam` and index
-  - Duplicates removed (only produced when `keep_duplicates = false`)
+- `[SAMPLE].mosdepth.summary.txt`: summary of mean coverage per chromosome.
+- `[SAMPLE].regions.bed.gz` / `.regions.bed.gz.csi`: per-window coverage (1 kb bins).
+- `[SAMPLE].mosdepth.global.dist.txt`: global coverage distribution.
 
 </details>
 
@@ -173,16 +158,25 @@ When `keep_duplicates = false`, the pipeline filters the **MarkDuplicates-tagged
 
 - `multiqc/`
   - `multiqc_report.html`: a standalone HTML file that can be viewed in your web browser.
-  - `multiqc_data/`: directory containing parsed statistics from the different tools used in the pipeline.
-  - `multiqc_plots/`: directory containing static images from the report in various formats.
+  - `multiqc_data/`: parsed statistics from the different tools used in the pipeline.
+  - `multiqc_plots/`: static images from the report in various formats.
 
 </details>
 
-[MultiQC](http://multiqc.info) is a visualization tool that generates a single HTML report summarising all samples in your project. Most of the pipeline QC results are visualised in the report and further statistics are available in the report data directory.
+### Pipeline information
 
-Results generated by MultiQC collate pipeline QC from supported tools e.g. FastQC. The pipeline has special steps which also allow the software versions to be reported in the MultiQC output for future traceability. For more information about how to use MultiQC reports, see <http://multiqc.info>.
+<details markdown="1">
+<summary>Output files</summary>
 
-## circdna branches
+- `pipeline_info/`
+  - Reports generated by Nextflow: `execution_report_*.html`, `execution_timeline_*.html`, `execution_trace_*.txt` and `pipeline_dag_*.html`.
+  - `nf_core_circdna_software_mqc_versions.yml`: software versions used by the pipeline.
+  - `samplesheet.valid.csv`: reformatted samplesheet used as input.
+  - `params.json`: parameters used by the pipeline run.
+
+</details>
+
+## gDNA branches
 
 ### Branch: `gdna`（gDNA 独立分析）
 
@@ -199,47 +193,15 @@ gDNA 样本（`datatype=gdna`）不走任何 eccDNA 检出引擎，仅运行背�
 - `clair3/[SAMPLE]/` — `*merge_output.vcf.gz`（长读 SNV/Indel，`CLAIR3`）
 - `joint/[PAIR]/` — `*.gdna_background_class.tsv`、`*.sv_breakpoint_match.tsv`、`*.microhomology.tsv`、`*.fold_enrichment.tsv`（需 `--run_gdna_joint` 且提供 `--gdna_joint_ecc_bed`）
 
-### Branch: `circle_finder`
+## Short-read branches
 
-#### **Circle_finder**
+### Default `ECCDNA_MODE` (Circle-Map)
 
-<details markdown="1">
-<summary>Output files</summary>
+Without `--circle_identifier`, Illumina `datatype=eccdna` rows run `ECCDNA_MODE`: `BAM_PREPROCESSING` → `MOSDEPTH` → `CIRCLE_MAP_PIPELINE` (`Circle-Map ReadExtractor` → `Circle-Map Realign` + `Circle-Map Repeats`).
 
-**Output directory: `results/circlefinder/`**
+[Circle-Map](https://github.com/iprada/Circle-Map) identifies putative circular DNA junctions from split and discordant reads and uses read realignment for single-nucleotide breakpoints. See the [original paper](https://bmcbioinformatics.biomedcentral.com/articles/10.1186/s12859-019-3160-3).
 
-- `[SAMPLE].microDNA-JT.txt`
-  - `BED` file containing information about putative circular DNA regions
-
-</details>
-
-[Circle_finder](https://github.com/pk7zuva/Circle_finder) identifies putative circular DNA junctions from paired-end sequencing data. `Circle_finder` uses split and discordant read information to identify junctions that could be generated through the formation of ecDNAs. For more information please see [Circle_finder](https://github.com/pk7zuva/Circle_finder).
-
-### Branch: `circexplorer2`
-
-#### **CIRCexplorer2**
-
-[CIRCexplorer2](https://circexplorer2.readthedocs.io/en/latest/) identifies putative circular DNA junctions from paired-end sequencing data. `CIRCexplorer2` was developed to identify circular RNAs from RNA-seq data. However, it can be also used to call putative circular DNAs from genomic data. For more information see [CIRCexplorer2 docs](https://circexplorer2.readthedocs.io/en/latest/)
-
-<details markdown="1">
-<summary>Output files</summary>
-
-**Output directory: `results/circexplorer2/`**
-
-- `[SAMPLE].circexplorer_circdna.bed`
-  - `BED` file containing information about putative circular DNA regions
-- `[SAMPLE].CIRCexplorer2_parse.log`
-  - `log` file
-
-</details>
-
-### Branch: `circle_map_realign`
-
-`circle_map_realign` uses the functionality of `Circle-Map` to call putative circular DNAs from mappable regions. To identify circular DNAs it uses information about split and discordant reads and uses realignment steps to identify the exact breakpoint of the circular DNA. For more information, please see the [original paper](https://bmcbioinformatics.biomedcentral.com/articles/10.1186/s12859-019-3160-3) or the [GitHub Page](https://github.com/iprada/Circle-Map)
-
-#### **Circle-Map Readextractor**
-
-[Circle-Map Readextractor](https://github.com/iprada/Circle-Map) extracts read candidates for circular DNA identification.
+#### Circle-Map Readextractor
 
 <details markdown="1">
 <summary>Output files</summary>
@@ -247,13 +209,11 @@ gDNA 样本（`datatype=gdna`）不走任何 eccDNA 检出引擎，仅运行背�
 **Output directory: `results/circlemap/readextractor`**
 
 - `[SAMPLE].qname.sorted.circular_read_candidates.bam`
-  - `BAM` file containing candidate reads
+  - Query-name-sorted BAM of candidate circular reads.
 
 </details>
 
-#### **Circle-Map Realign**
-
-[Circle-Map Realign](https://github.com/iprada/Circle-Map) detects putative circular DNA junctions from read candidates extracted by `Circle-Map Readextractor`
+#### Circle-Map Realign
 
 <details markdown="1">
 <summary>Output files</summary>
@@ -261,29 +221,11 @@ gDNA 样本（`datatype=gdna`）不走任何 eccDNA 检出引擎，仅运行背�
 **Output directory: `results/circlemap/realign`**
 
 - `[SAMPLE]_circularDNA_coordinates.bed`
-  - `BED` file containing information about putative circular DNA regions
+  - BED file with putative circular DNA junctions and realigned breakpoints.
 
 </details>
 
-### Branch: `circle_map_repeats`
-
-#### **Circle-Map Readextractor**
-
-[Circle-Map Readextractor](https://github.com/iprada/Circle-Map) extracts read candidates for circular DNA identification.
-
-<details markdown="1">
-<summary>Output files</summary>
-
-**Output directory: `results/circlemap/readextractor`**
-
-- `[SAMPLE].qname.sorted.circular_read_candidates.bam`
-  - `BAM` file containing candidate reads
-
-</details>
-
-#### **Circle-Map Repeats**
-
-[Circle-Map Repeats](https://github.com/iprada/Circle-Map) identifies chromosomal coordinates from repetetive circular DNAs.
+#### Circle-Map Repeats
 
 <details markdown="1">
 <summary>Output files</summary>
@@ -291,202 +233,301 @@ gDNA 样本（`datatype=gdna`）不走任何 eccDNA 检出引擎，仅运行背�
 **Output directory: `results/circlemap/repeats`**
 
 - `[SAMPLE]_circularDNA_repeats_coordinates.bed`
-  - `BED` file containing information about repetetive circular DNAs
+  - BED file with putative repetitive / multi-mapping circular DNA regions.
+
+</details>
+
+### Branch: `circle_finder`
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directory: `results/circlefinder/`**
+
+- `[SAMPLE].microDNA-JT.txt`
+  - Putative circular DNA junction calls.
+
+</details>
+
+[Circle_finder](https://github.com/pk7zuva/Circle_finder) identifies putative circular DNA junctions from paired-end split and discordant reads. The pipeline uses `samtools sort -n` → `samblaster` → split/concordant BED conversion → `CIRCLEFINDER`. Intermediate files are published under `results/circlefinder/{samtools,samblaster,split,concordant}/` when `save_circle_finder_intermediate` is enabled.
+
+### Branch: `circexplorer2`
+
+[CIRCexplorer2](https://circexplorer2.readthedocs.io/en/latest/) identifies putative circular DNA junctions. It was developed for circRNA detection from RNA-seq, but can be used as a candidate recall layer on genomic data.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directory: `results/circexplorer2/`**
+
+- `[SAMPLE].circexplorer_circdna.bed`
+  - BED file with putative circular DNA regions.
+- `[SAMPLE].CIRCexplorer2_parse.log`
+  - Log file.
+
+</details>
+
+### Branch: `find_circ`
+
+[find_circ](https://github.com/marvin-jens/find_circ) extracts unmapped reads (SAM flag 4), builds anchors, runs Bowtie2 and find_circ with `--noncanonical`, and keeps CIRCULAR rows only.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directory: `results/find_circ/`**
+
+- `[SAMPLE]_find_circ.bed`: filtered BED of circular junctions.
+- `[SAMPLE].sites.bed` / `.sites.reads` / `.sites.log`: native find_circ outputs.
+
+Intermediate files (`unmapped/`, `genome/`, `bowtie2_index/`, `anchors/`) are published under `results/find_circ/` when `save_find_circ_intermediate` is enabled.
 
 </details>
 
 ### Branch: `unicycler`
 
-This Branch utilises the ability of [Unicycler](https://github.com/rrwick/Unicycler) to denovo assemble circular DNAs in combination with the long read mapping capabilities of [Minimap2](https://github.com/lh3/minimap2), to identify the origin of the circular DNAs.
-
-#### **Unicycler**
-
-[Unicycler](https://github.com/rrwick/Unicycler) was originally built as an assembly pipeline for bacterial genomes. In `nf-core/circdna` it is used to denovo assemble circular DNAs.
+[Unicycler](https://github.com/rrwick/Unicycler) de novo assembles circular DNAs together with [Minimap2](https://github.com/lh3/minimap2) mapping of the circular sequences back to the reference (FASTQ input only).
 
 <details markdown="1">
 <summary>Output files</summary>
 
 **Output directory: `results/unicycler/`**
 
-- `[SAMPLE].assembly.gfa.gz`
-  - `gfa` file containing sequence of denovo assembled sequences
-- `[SAMPLE].assembly.scaffolds.fa.gz`
-  - `fasta` file containing sequences of denovo assembled sequences in fasta format with information if denovo assembled seoriginated from a circular DNA.quence forms a circular contig.
-
-</details>
-
-#### **Minimap2**
-
-[Minimap2](https://github.com/lh3/minimap2) uses circular DNA sequences identified by Unicycler and maps it to the given reference genome.
-
-<details markdown="1">
-<summary>Output files</summary>
-
-**Output directory: `results/unicycler/minimap2`**
-
-- `[SAMPLE].paf`
-  - `paf` file containing mapping information of circular DNA sequences
+- `unicycler/[SAMPLE].assembly.gfa.gz`: assembly graph.
+- `unicycler/[SAMPLE].assembly.scaffolds.fa.gz`: assembled sequences with circular contig information.
+- `getcircularreads/[SAMPLE]*.fastq`: extracted circular-query reads.
+- `minimap2/[SAMPLE].paf`: mapping of circular sequences to the reference.
 
 </details>
 
 ### Branch: `ampliconarchitect`
 
-This pipeline branch `ampliconarchitect` is only usable with WGS data. This branch uses the utility of the [AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline) to call copy numbers using [CNVkit](https://cnvkit.readthedocs.io/en/stable/), collect amplified seeds from copy number calls, calls amplicons by using [AmpliconArchitect](https://github.com/jluebeck/AmpliconArchitect), and classifies these amplicons using[AmpliconClassifier](https://github.com/jluebeck/AmpliconClassifier).
-
-#### **AmpliconSuite-Pipeline**
-
-[AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline) is performing all necessary steps to call copy numbers and amplicons from WGS data.
+This branch is only usable with WGS data. It uses the [AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline) to call copy numbers using [CNVkit](https://cnvkit.readthedocs.io/en/stable/), collect amplified seeds, call amplicons using [AmpliconArchitect](https://github.com/jluebeck/AmpliconArchitect), and classify them with [AmpliconClassifier](https://github.com/jluebeck/AmpliconClassifier).
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/ampliconsuite/logs`**
+**Output directories:**
 
-- `[SAMPLE]_run_metadata.json`
-  - `json` file describing the run metadata with all necessary information of software versions , prameters, and commands
-- `[SAMPLE]_perc_timing_log.txt`
-  - `txt` file describing the computing times of each process in the pipeline
-- `[SAMPLE]_sample_metadata.json`
-  - `json` file describing the sample metadata information
-- `[SAMPLE]_finishing_flag.txt`
-  - `txt` file details if the pipeline was run correctly
+- `results/ampliconsuite/logs` — `[SAMPLE]_run_metadata.json`, `[SAMPLE]_perc_timing_log.txt`, `[SAMPLE]_sample_metadata.json`, `[SAMPLE]_finishing_flag.txt`
+- `results/ampliconsuite/cnvkit` — `[SAMPLE]_CNV_GAIN.bed`, `[SAMPLE]_AA_CNV_SEEDS.bed`, `[SAMPLE].md_CNV_CALLS_.bed`, `[SAMPLE].cnvkit.segment.cns`, `[SAMPLE].cnvkit.segment.cnr`
+- `results/ampliconsuite/ampliconarchitect` — `amplicons/[SAMPLE]_[AMPLICONID]_cycles.txt`, `amplicons/[SAMPLE]_[AMPLICONID]_graph.txt`, `intermediate/[SAMPLE]_[SEGMENT]_graph.txt`, `[SAMPLE]_summary.txt`, `sv_view/[SAMPLE]_[AMPLICONID].{png,pdf}`
+- `results/ampliconsuite/ampliconclassifier` — `input/[SAMPLE].input`, `amplicon_information/[SAMPLE]_[AMPLICON]_intervals.bed`, `[SAMPLE]_[AMPLICON]_SV_summary.tsv`, `[SAMPLE]_[AMPLICON]_annotated_cycles.txt`, `result/[SAMPLE]_result_table.[tsv,json]`, `[SAMPLE]_amplicon_classification_profiles.tsv`, `[SAMPLE]_gene_list.tsv`, `[SAMPLE]_context_calls.tsv`, `[SAMPLE]_ecDNA_counts.tsv`, `[SAMPLE]_feature_basic_properties.tsv`
 
 </details>
 
-#### **CNVkit**
+### ECCsplorer
 
-[CNVkit](https://cnvkit.readthedocs.io/en/stable/) uses alignment information to make copy number calls. These copy number calls will be used by AmpliconArchitect to identify circular and other types of amplicons. The Copy Number calls are then connected to seeds and filtered based on the copy number threshold using scripts provided by [PrepareAA](https://github.com/jluebeck/AmpliconSuite-pipeline)
+Black-box [ECCsplorer](https://github.com/Schmidtlinn/ECCsplorer) integration (`--circle_identifier eccsplorer`). eccDNA rows are processed with `ECCSPLORER`; when a `pair`-matched gDNA row is present, `ECCSPLORER_WITH_CONTROL` is used.
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/ampliconsuite/cnvkit`**
+**Output directory: `results/eccsplorer/`**
 
-- `[SAMPLE]_CNV_GAIN.bed`
-  - `bed` file containing filtered Copy Number calls
-- `[SAMPLE]_AA_CNV_SEEDS.bed`
-  - `bed` file containing filtered and connected amplified regions (seeds). This is used as input for [AmpliconArchitect](https://github.com/jluebeck/AmpliconArchitect)
-- `[SAMPLE].md_CNV_CALLS_.bed`
-  - `bed` file containing copy number calls in bed format.
-- `[SAMPLE].cnvkit.segment.cns`
-  - `cns` file containing copy number calls of CNVkit segment.
-- `[SAMPLE].cnvkit.segment.cnr`
-  - `cns` file containing copy number calls of CNVkit in cnr format.
+- `[SAMPLE]_candidates.bed`: eccDNA candidate regions.
+- `[SAMPLE]_junction_reads.txt`: junction reads supporting candidates.
+- `[SAMPLE]_lowconf_ecc_regions.bed`: low-confidence candidate regions.
+- `[SAMPLE]_ecc_sequences.fasta`: candidate eccDNA sequences.
+- `[SAMPLE]_alignment_stats.txt`: alignment statistics.
+- `[SAMPLE]_eccpipe_results/`: ECCsplorer result tree.
 
 </details>
 
-#### **AmpliconArchitect**
+### ecc_finder (black-box)
 
-[AmpliconArchitect](https://github.com/jluebeck/AmpliconArchitect) uses amplicon seeds provided by `CNVkit`and `PrepareAA` inside the [AmpliconSuite-Pipeline](https://github.com/AmpliconSuite/AmpliconSuite-pipeline) to identify different types of amplicons in each sample.
+`--circle_identifier ecc_finder_map_sr` / `ecc_finder_asm_sr` (short read) and `ecc_finder_map_ont` / `ecc_finder_asm_ont` (long read) run the native [ecc_finder](https://github.com/ueda0413/ECC_finder) scripts.
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/ampliconsuite/ampliconarchitect`**
+**Output directories:**
 
-- `amplicons/[SAMPLE]_[AMPLICONID]_cycles.txt`
-  - `txt`file describing the amplicon segments
-- `amplicons/[SAMPLE]_[AMPLICONID]_graph.txt`
-  - `txt` file describing the amplicon graph
-- `intermediate/[SAMPLE]_[SEGMENT]_graph.txt`
-  - `txt` file describing the copy number segmentation file
-- `[SAMPLE]_summary.txt`
-  - `txt` file describing each amplicon with regards to breakpoints, composition, oncogene content, copy number
-- `sv_view/[SAMPLE]_[AMPLICONID].{png,pdf}`
-  - `png` or `pdf` file displaying the amplicon rearrangement signature
+- `results/long_read/eccfinder/map/[SAMPLE]/` — `[SAMPLE].csv` + `[SAMPLE].fasta` (map mode)
+- `results/long_read/eccfinder/asm/[SAMPLE]/` — `[SAMPLE].csv` + `[SAMPLE].fasta` (asm mode)
 
 </details>
 
-#### **AmpliconClassifier**
+### ECCsplorer slim
 
-[AmpliconClassifier](https://github.com/jluebeck/AmpliconClassifier) classifies each amplicon by using the `cycles` and the `graph` files generated by `AmpliconArchitect`.
+Modular re-implementation of ECCsplorer (`--circle_identifier eccsplorer_map_slim`, `eccsplorer_clu_slim`, `eccsplorer_all_slim`): segemehl + haarz split-read detection, makewindows + coverage + peak/discordant detection, candidate extraction, RepeatExplorer2 clustering (`clu`), comparative BLAST (`all`).
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/ampliconsuite/ampliconclassifier`**
+**Output directories (under `results/eccsplorer_slim/`):**
 
-- `input/[SAMPLE].input`
-  - `txt` file containing the input used for `AmpliconClassifier`.
-- `amplicon_information/[SAMPLE]_[AMPLICON]_intervals.bed`
-  - `bed` file containing the regions of the respective amplicon.
-- `amplicon_information/[SAMPLE]_[AMPLICON]_SV_summary.tsv`
-  - `tsv` file detailing the SVs identified in an amplicon.
-- `amplicon_information/[SAMPLE]_[AMPLICON]_annotated_cycles.txt`
-  - `txt` file containing the annotated cycles information of AmpliconArchitect.
-- `result/[SAMPLE]_result_table.[tsv,json]`.
-  - `tsv` or `json` file of the results table tenerated by `AmpliconClassifier` which combines the output of `AmpliconArchitect` and `AmpliconClassifier`.
-- `[SAMPLE]_amplicon_classification_profiles.tsv`
-  - `tsv` file describing the amplicon classes.
-- `[SAMPLE]_gene_list.tsv`
-  - `tsv` file detailing the genes within each amplicon
-- `[SAMPLE]_context_calls.tsv`
-  - `tsv` file with context for ecDNA calls.
-- `[SAMPLE]_ecDNA_counts.tsv`
-  - `tsv` file with the number of ecDNAs in this sample.
-- `[SAMPLE]_feature_basic_properties.tsv`
-  - `tsv` file with the amplicon information of captured region size, median feature CN, max feature CN, and borderline flag.
+- `clu_prepare/`, `repeatexplorer2/`, `clu_candidates/` — clu chain (RepeatExplorer2 seqclust)
+- `bam/`, `haarz/`, `peak_detect/`, `dr_detect/`, `candidates/`, `coverage/`, `normalized/`, `plots/`, `report/` — map chain
+- `blast_combineddb/`, `blast_annotate/` — BLAST annotation (when `eccsplorer_database` is set)
 
 </details>
 
-### Reports
+### ecc_finder slim (short-read)
 
-#### samtools stats
-
-[samtools stats](https://www.htslib.org/doc/samtools.html) collects statistics from CRAM files and outputs in a text format.
-For further reading and documentation see the [`samtools` manual](https://www.htslib.org/doc/samtools.html#COMMANDS_AND_OPTIONS).
-
-The plots will show:
-
-- Alignment metrics.
+Modular ecc_finder for short reads (`ecc_finder_map_sr_slim` / `ecc_finder_asm_sr_slim`), reusing the preprocessed BAM: name-sorted BAM → Genrich peak calling → TideHunter split detection → merge + score; `asm_sr` uses nf-core Unicycler → assembly filter.
 
 <details markdown="1">
-<summary>Output files for all samples</summary>
+<summary>Output files</summary>
 
-**Output directory: `{outdir}/reports/samtools_stats/<sample>`**
+**Output directories (under `results/ecc_finder_slim/`):**
 
-- `[SAMPLE].flagstat`
-  - Samtools flagstat outpu
-- `[SAMPLE].idxstats`
-  - Samtools idxstats output
-- `[SAMPLE].stats`
-  - Samtools stats output
+- `genrich/` — Genrich peak calls
+- `tidehunter/` — TideHunter split-read calls
+- `split_detect/` — split/discordant-read BED
+- `merge_score/` — merged and scored eccDNA candidates (CSV + FASTA)
+- `asm_filter/` — filtered assembly candidates
+- `distribution/` — candidate size distribution plots
 
 </details>
+
+## Long-read branch
+
+Long-read processing is driven by per-row `platform`, `assay`, `datatype`, `concatemer` and `read_type`; `--long_read_identifier` selects detection engines.
+
+### Long-read preprocessing
+
+`LONG_READ_PREPROCESSING` runs NanoPlot QC and platform-specific preprocessing:
+
+- PacBio: `PBCCS` (chunked by `ccs_chunk_size`) → `SAMTOOLS_CAT` → `LIMA` for `subreads` / `hifi_bam` entrypoints; `cleaned_fastq` is passed through.
+- ONT: `PYCHOPPER` (when `--primers` is given) or `CHOPPER` for `raw_fastq`; `cleaned_fastq` is passed through.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+- `results/long_read/qc/nanoplot/[SAMPLE]/` — NanoPlot QC report.
+- `results/long_read/preprocessing/{pbccs,lima,chopper,pychopper}/[SAMPLE]/` — intermediates (published when `save_long_read_intermediate` is enabled, `true` in `-profile server`).
+
+</details>
+
+### Long-read WGS background
+
+`datatype=gdna` long-read rows (e.g. `assay=wgs`) run `LONG_READ_REFERENCE`: `minimap2` (preset from `read_type`) → `SAMTOOLS_SORT/INDEX` → `MOSDEPTH`. No detection engine is ever run on these rows.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+- `results/long_read/reference/minimap2/` — reference alignments (when `save_long_read_intermediate` is enabled).
+- `results/mosdepth/[SAMPLE]/` — coverage summary / regions BED / global distribution.
+
+</details>
+
+### CReSIL
+
+[CReSIL](https://gitlab.com/visanu/cresil) detects eccDNA from ONT long reads (default medaka consensus model for ONT; PacBio rows are never routed to CReSIL). Container: `quay.io/bioinfortools/cresil`.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directory: `results/long_read/cresil/[SAMPLE]/`**
+
+- `[SAMPLE].trim.txt` — trim step log.
+- `[SAMPLE].eccDNA_final.txt` — identify result table.
+- `cresil_run/`, `cresil_result/` — native CReSIL run directories.
+- `wgls/` — whole-genome long-read (WGLS) identify outputs (when `identify_wgls` runs).
+- `annotate/` — `*_gene.annotate.txt`, `*_CpG.annotate.txt`, `*_repeat.annotate.txt`, `*_variant.annotate.txt`, `cresil_gAnnotation/`.
+- `visualize/` — `*_for_Circos` configuration files.
+
+</details>
+
+### FLED
+
+[FLED](https://github.com/ejbs-lab/fled) identifies eccDNA junction events from long reads (container `quay.io/bioinfortools/fled`).
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directory: `results/long_read/fled/[SAMPLE]/`**
+
+- `[SAMPLE].fled_junctions.txt` — merged junction events (OnesegJunction + MulsegFullJunction).
+- `[SAMPLE].DiGraph.OnesegJunction.out`, `[SAMPLE].DiGraph.MulsegFullJunction.out` — native runtime event tables.
+- `[SAMPLE].DiGraph.OnesegJunction.fa`, `[SAMPLE].DiGraph.MulsegFullJunction.fa` — junction sequences.
+
+</details>
+
+### Flye + circular-contig remapping
+
+[Flye](https://github.com/fenderglass/Flye) assembles long reads; circular contigs (`circ.=Y` in `assembly_info.txt`) are extracted and mapped back to the reference with a Flye-specific `minimap2 -x asm5` subworkflow (`FLYE_MINIMAP2_ASM5`), followed by coordinate collapsing and per-sample QC.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directory: `results/long_read/flye/[SAMPLE]/`**
+
+- Flye assembly outputs (`assembly.fasta`, `assembly_info.txt`, `assembly_graph.gfa`, …).
+
+**Output directory: `results/long_read/flye_minimap2_asm5/[SAMPLE]/`**
+
+- `[SAMPLE].circ_ids.txt`: contig IDs selected by `circ.=Y`.
+- `[SAMPLE].flye_circ.fasta`: the corresponding assembled circular-contig sequences.
+- `[SAMPLE].bam` and its BAI/CSI index: sorted reference-genome alignments.
+- `[SAMPLE]_all.bed` (BED6): alignments retaining original contig IDs in column 4.
+- `[SAMPLE].collapsed.bed` (BED7): genomic candidate loci after MAPQ filtering and coordinate collapsing; column 7 is contig/query support, not raw read support.
+- `[SAMPLE].remap_qc.tsv`: total, circular, extracted, mapped, high-MAPQ and unmapped contig counts, collapsed locus count, and empty-result status.
+
+Remapping uses the same reference recorded for the original run. Coordinates follow that reference's sequence naming (the naming used by the accompanying annotation GFF) — e.g. `Alopecurus_myosuroides_v1.fa` yields `Chr0`–`Chr7` (NCBI `CM054057`–`CM054063` are the same assembly under different names), and `Nicotiana_benthamiana_v1.fa` yields `Chr1`…. No coordinate conversion is applied. `FLYE_MINIMAP2_ASM5:SAMTOOLS_INDEX_REMAP` honours `use_csi_index` (sets `-c`) for plant chromosomes > 512 Mb.
+
+</details>
+
+### ecc_finder ONT slim
+
+The long-read `eccfinder` identifier runs `ECC_FINDER_ONT_SLIM` (`--eccfinder_mode map|asm|both`):
+
+- **map** (default): `minimap2` (preset from `read_type`, not hard-coded) → PAF filtering → `TideHunter` unit splitting (only when `concatemer=true`) → unit re-alignment → `Genrich` → merge to the official 6-column CSV (`refID, rstart, rend, read_number, repeat_unit, ecc_len`) + FASTA (`>{refID}:{rstart}-{rend}`) + length distribution plot.
+- **asm**: `TideHunter` consensus → `cd-hit-est` clustering → singleton removal; output FASTA is remapped by `REMAP_ASSEMBLED_CIRCLES` (`collapse_circle_alignments.py`).
+- `concatemer=false` (linearized RCA / T7 debranching) skips TideHunter and runs minimap2 → Genrich → merge only.
+- `asm` branch only runs for `concatemer=true` and `read_type != clr`.
+
+<details markdown="1">
+<summary>Output files</summary>
+
+**Output directories (under `results/ecc_finder_slim/ont/`):**
+
+- `unit/`, `asm_tidehunter/`, `cdhit/` — TideHunter / cd-hit outputs
+- `minimap2/`, `genrich_prep/`, `genrich/` — alignment and peak calling
+- `paf_filter/` — filtered PAF
+- `ont_merge/` — `[SAMPLE].csv`, `[SAMPLE].fasta`, length distribution
+- `ont_asm/` — asm-mode consensus FASTA
+- `distribution/` — `[SAMPLE].distribution.png`
+- `read_bam/`, `unit_bam/` — sorted BAM intermediates
+
+Remapped asm-mode results are published under `results/long_read/remap/minimap2/` and `<outdir>/intermediate/...` per the remap subworkflow configuration.
+
+</details>
+
 ### CircleSeeker
 
-[CircleSeeker](https://github.com/leoxqy/CircleSeeker) is an optional long-read eccDNA detection engine (enabled by adding `circleseeker` to `--long_read_identifier`). It detects and classifies eccDNA from PacBio HiFi reads using two evidence-based callers: the CtcReads-Caller (tandem repeat / concatemer evidence, producing "Confirmed" eccDNA) and the SplitReads-Caller (split-read / junction evidence, producing "Inferred" eccDNA). EccDNA are classified as Unique (UeccDNA), Multiple (MeccDNA) or Chimeric (CeccDNA).
+[CircleSeeker](https://github.com/leoxqy/CircleSeeker) is an optional long-read eccDNA detection engine (enabled by adding `circleseeker` to `--long_read_identifier`). It only runs for `assay=rca + concatemer=true + read_type=hifi` samples. It detects and classifies eccDNA from PacBio HiFi reads using two evidence-based callers: the CtcReads-Caller (tandem repeat / concatemer evidence, producing "Confirmed" eccDNA) and the SplitReads-Caller (split-read / junction evidence, producing "Inferred" eccDNA). EccDNA are classified as Unique (UeccDNA), Multiple (MeccDNA) or Chimeric (CeccDNA).
 
 <details markdown="1">
 <summary>Output files</summary>
 
-**Output directory: `results/long_read/circleseeker/<SAMPLE>/`**
+**Output directory: `results/long_read/circleseeker/[SAMPLE]/`**
 
-- `<SAMPLE>_eccDNA_summary.csv`
-  - Combined table of all detected eccDNA (eccDNA_id, type, state, chr, start, end, strand, length, location, segment_count, read_count, copy_number, confidence, inferred_reads)
-- `<SAMPLE>_eccDNA_all.fasta`
-  - FASTA file with the sequences of all detected eccDNA
-- `<SAMPLE>_eccDNA_reads.csv`
-  - Per-read support table (read_name, copy_number, match_degree, identity, mapq)
-- `<SAMPLE>_eccDNA_regions.csv`
-  - Per-region table (region_idx, chr, start, end, strand, length, role)
-- `<SAMPLE>_summary.txt`
-  - Summary statistics text report
-- `<SAMPLE>_report.html`
-  - Interactive HTML report
-- `UeccDNA/`, `MeccDNA/`, `CeccDNA/`
-  - Per-type subdirectories with `*.bed` and `*.fasta` files
+- `[SAMPLE]_eccDNA_summary.csv` — combined table of all detected eccDNA (eccDNA_id, type, state, chr, start, end, strand, length, location, segment_count, read_count, copy_number, confidence, inferred_reads)
+- `[SAMPLE]_eccDNA_all.fasta` — sequences of all detected eccDNA
+- `[SAMPLE]_eccDNA_reads.csv` — per-read support table (read_name, copy_number, match_degree, identity, mapq)
+- `[SAMPLE]_eccDNA_regions.csv` — per-region table (region_idx, chr, start, end, strand, length, role)
+- `[SAMPLE]_summary.txt` — summary statistics text report
+- `[SAMPLE]_report.html` — interactive HTML report
+- `UeccDNA/`, `MeccDNA/`, `CeccDNA/` — per-type subdirectories with `*.bed` and `*.fasta` files
+- Optional `[SAMPLE]_Confirmed_*` / `[SAMPLE]_Inferred_*` / `[SAMPLE]_merged_output.csv` outputs
 
 </details>
+
+### CIDER-Seq2
+
+[CIDER-Seq2](https://github.com/devang-mehta/ciderseq2) five-step pipeline for `assay=ciderseq` rows: separate → align → deconcat → annotate → phase. Requires `--ciderseq_config`, `--ciderseq_blastdb`, `--ciderseq_align_targets`, `--ciderseq_protein_db`.
+
 <details markdown="1">
 <summary>Output files</summary>
 
-- `pipeline_info/`
-  - Reports generated by Nextflow: `execution_report.html`, `execution_timeline.html`, `execution_trace.txt` and `pipeline_dag.dot`/`pipeline_dag.svg`.
-  - Reports generated by the pipeline: `pipeline_report.html`, `pipeline_report.txt` and `software_versions.yml`. The `pipeline_report*` files will only be present if the `--email` / `--email_on_fail` parameter's are used when running the pipeline.
-  - Reformatted samplesheet files used as input to the pipeline: `samplesheet.valid.csv`.
-  - Parameters used by the pipeline run: `params.json`.
+**Output directory: `results/long_read/ciderseq/[SAMPLE]/`**
+
+- `separate/` — BLASTn read binning per genome
+- `align/` — MUSCLE end trimming per genome
+- `deconcat/` — DeConcat monomer extraction per genome
+- `annotate/` — tBLASTn ORF annotation per genome
+- `phase/` — sequence phasing per genome
+- `eccdna/` — optional `cs-eccDNA.py` host-genome screen (when `--ciderseq_host_genome` is provided)
 
 </details>
-
-[Nextflow](https://www.nextflow.io/docs/latest/tracing.html) provides excellent functionality for generating various reports relevant to the running and execution of the pipeline. This will allow you to troubleshoot errors with the running of the pipeline, and also provide you with other information such as launch commands, run times and resource usage.
