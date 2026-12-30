@@ -156,6 +156,8 @@ graph LR
 
         %%metro number: 6
 
+        %%metro direction: TB
+
         minimap2_lr[Minimap2]
 
         samtools_lr[SAMtools]
@@ -205,6 +207,14 @@ graph LR
     subgraph reporting [Reporting]
 
         %%metro number: 7
+
+        _pad[hidden]
+
+        _pad2[hidden]
+
+        _pad -->|sr_ecc,lr_ecc,sr_gdna,lr_gdna| _pad2
+
+        _pad2 -->|sr_ecc,lr_ecc,sr_gdna,lr_gdna| multiqc
 
         multiqc[MultiQC]
 
@@ -256,46 +266,46 @@ graph LR
 
     %% reporting
 
-    circle_map -->|sr_ecc| multiqc
+    circle_map -->|sr_ecc| _pad
 
-    circexplorer2 -->|sr_ecc| multiqc
+    circexplorer2 -->|sr_ecc| _pad
 
-    circle_finder -->|sr_ecc| multiqc
+    circle_finder -->|sr_ecc| _pad
 
-    find_circ -->|sr_ecc| multiqc
+    find_circ -->|sr_ecc| _pad
 
-    minimap2_sr -->|sr_ecc| multiqc
+    minimap2_sr -->|sr_ecc| _pad
 
-    ampliconarchitect -->|sr_ecc| multiqc
+    ampliconarchitect -->|sr_ecc| _pad
 
-    eccsplorer -->|sr_ecc| multiqc
+    eccsplorer -->|sr_ecc| _pad
 
-    ecc_finder_sr -->|sr_ecc| multiqc
+    ecc_finder_sr -->|sr_ecc| _pad
 
-    cresil -->|lr_ecc| multiqc
+    cresil -->|lr_ecc| _pad
 
-    fled -->|lr_ecc| multiqc
+    fled -->|lr_ecc| _pad
 
-    minimap2_asm -->|lr_ecc| multiqc
+    minimap2_asm -->|lr_ecc| _pad
 
-    ecc_finder_ont -->|lr_ecc| multiqc
+    ecc_finder_ont -->|lr_ecc| _pad
 
-    circleseeker -->|lr_ecc| multiqc
+    circleseeker -->|lr_ecc| _pad
 
-    ciderseq -->|lr_ecc| multiqc
+    ciderseq -->|lr_ecc| _pad
 
-    mosdepth_sr -->|sr_gdna| multiqc
+    mosdepth_sr -->|sr_gdna| _pad
 
-    manta -->|sr_gdna| multiqc
+    manta -->|sr_gdna| _pad
 
-    cnvkit -->|sr_gdna| multiqc
+    cnvkit -->|sr_gdna| _pad
 
-    bcftools -->|sr_gdna| multiqc
+    bcftools -->|sr_gdna| _pad
 
-    mosdepth_lr -->|lr_gdna| multiqc
+    mosdepth_lr -->|lr_gdna| _pad
 
-    sniffles -->|lr_gdna| multiqc
+    sniffles -->|lr_gdna| _pad
 
-    cnvpytor -->|lr_gdna| multiqc
+    cnvpytor -->|lr_gdna| _pad
 
-    clair3 -->|lr_gdna| multiqc
+    clair3 -->|lr_gdna| _pad
