@@ -23,8 +23,9 @@ process ECCSPLORER_CLU_PREPARE {
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     """
-    # v2: clu_prepare.py best-length integer search (150bp) — fixes empty output
-    clu_prepare.py \\
+    # v4: bin/clu_prepare_fast.py — 与容器内 clu_prepare.py 语义一致（最优读长 + 可选子采样 + TR/CO 交错 FASTA），
+    #     但逐行解析 gzip 而不用 Bio.SeqIO（后者在多 GB fastq 上要跑数小时）；同时规避 Biopython letter_annotations 报错
+    clu_prepare_fast.py \\
         --r1 ${r1} \\
         --r2 ${r2} \\
         --c1 ${c1} \\

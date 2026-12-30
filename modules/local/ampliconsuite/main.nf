@@ -3,12 +3,15 @@ process AMPLICONSUITE {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container 'nf-core/prepareaa:1.0.5'
+    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
+        'quay.io/biocontainers/ampliconsuite:1.6.2--pyh109da93_0' :
+        'quay.io/biocontainers/ampliconsuite:1.6.2--pyh109da93_0' }"
 
     input:
     tuple val(meta), path(bam)
     path(mosek_license_dir)
     path(aa_data_repo)
+    path(patch_script)
 
     output:
     path "*.bed"                    , emit: bed
@@ -36,12 +39,24 @@ process AMPLICONSUITE {
     """
     export AA_DATA_REPO=\$(echo $aa_data_repo)
     export MOSEKLM_LICENSE_FILE=\$(echo $mosek_license_dir)
+    export AS_NO_REPO_CHECK=1
     # Define Variables AA_SRC and AC_SRC
     export AA_SRC=\$(dirname \$(python -c "import ampliconarchitectlib; print(ampliconarchitectlib.__file__)"))
     export AC_SRC=\$(dirname \$(which amplicon_classifier.py))
     REF=${params.reference_build}
+    export AA_CUSTOM_REFS=${params.reference_build}
 
-    AmpliconSuite-pipeline.py \\
+    # 大 contig（>512Mb，如 Tragopogon）无法建 .bai；预先建 CSI（patch 脚本会让 AmpliconSuite 接受 .csi）
+    if [ ! -f ${bam}.bai ] && [ ! -f ${bam}.csi ]; then
+        samtools index -@ $task.cpus -c ${bam}
+    fi
+
+    # 允许自定义参考（非 hg19/GRCh37/GRCh38/mm10，例如植物基因组）：在任务目录里给 AmpliconSuite-pipeline 打补丁后运行
+    python3 ${patch_script} --ref ${params.reference_build}
+    export AA_SRC=\$(cat aa_src_override.txt)
+    export AC_SRC=\$(cat ac_src_override.txt)
+
+    python3 ./AmpliconSuite-pipeline.py \\
         $args \\
         -s $prefix \\
         -t $task.cpus \\

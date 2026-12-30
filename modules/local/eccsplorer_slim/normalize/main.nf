@@ -21,20 +21,28 @@ process ECCSPLORER_NORMALIZE {
     script:
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
-    def stats_args = stats ? stats.collect { s -> "-stats ${s}" }.join(' ') : ''
+    def pair = meta.pair ?: ''
     """
-    # v2: mapped bases parsed from samtools stats (no hardcoded 1e6)
-    normalize.R \\
+    # 逐碱基 coverage profile -> 每候选区域一行（9 列，对齐 normalize.R region 模式）
+    eccsplorer_normalize_input.py \\
         --coverage ${coverage_csv} \\
+        --stats ${stats} \\
+        --sample-id ${meta.id} \\
+        --pair "${pair}" \\
+        --out combined_region_coverage.tsv \\
+        --mapped-bases-out mapped_bases.txt
+    mb=\$(cat mapped_bases.txt)
+
+    # v2: mapped bases 来自 samtools stats（TR[,CO] 真实 mapped bases）
+    normalize.R \\
+        --coverage combined_region_coverage.tsv \\
+        --mapped_bases "\${mb}" \\
         --output ${prefix}_normalized.csv \\
         --mode region \\
-        ${stats_args} \\
         $args
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        eccsplorer_slim: 1.0.0
-    END_VERSIONS
+    echo "'${task.process}':" > versions.yml
+    echo "    eccsplorer_slim: 1.0.0" >> versions.yml
     """
 
     stub:
@@ -42,9 +50,7 @@ process ECCSPLORER_NORMALIZE {
     """
     touch ${prefix}_normalized.csv
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        eccsplorer_slim: 1.0.0
-    END_VERSIONS
+    echo "'${task.process}':" > versions.yml
+    echo "    eccsplorer_slim: 1.0.0" >> versions.yml
     """
 }

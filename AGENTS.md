@@ -31,7 +31,7 @@
 ## 2. Directory Architecture
 
 ```
-circdna.nf/
+eccdnaPipline/
 ├── main.nf                          # ENTRY POINT: orchestrates workflow lifecycle
 ├── nextflow.config                  # GLOBAL CONFIG: params, profiles, manifests
 ├── nextflow_schema.json             # PARAMETER SCHEMA: auto-generated from params

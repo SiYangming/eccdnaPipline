@@ -6,7 +6,7 @@ process CIDERSEQ_ALIGN {
     container 'quay.io/bioinfortools/ciderseq2:2.0.0'
 
     input:
-    tuple val(meta), path(reads)
+    tuple val(meta), path(reads, stageAs: 'input/*')
     path(config)
     path(targets)
     val(genome)
@@ -28,6 +28,8 @@ process CIDERSEQ_ALIGN {
         --genome ${genome} \\
         --outdir . \\
         --prefix ${prefix} \\
+        --method ${params.ciderseq_align_method ?: 'minimap2'} \\
+        --threads ${task.cpus} \\
         $args \\
         ${reads}
 

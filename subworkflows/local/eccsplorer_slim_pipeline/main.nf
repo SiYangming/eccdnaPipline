@@ -199,12 +199,15 @@ workflow ECCSPLORER_SLIM_PIPELINE {
         .join(ch_tr_all)
         .join(ch_tr_sr)
         .join(ch_tr_dr)
-    if (control) {
-        ch_cov_in = ch_cov_in.join(ch_co_bed.map { meta, bed -> [ meta.id, meta, bed ] })
-    }
-    def ch_cov_arg = ch_cov_in.map { _id, mc, cand, _t, trall, _s, trsr, _d, trdr, _c, coal ->
+    // 无 control 时 join 会丢数据（control 通道为空但 if(control) 为真），用 remainder:true 保留 TR 侧
+    // TR 与 CO 的 meta.id 不同（ecc-dt4-L1 vs ecc-ct-L1），必须按 meta.pair 配对才能取到对应 control
+    def ch_cov_joined = ch_cov_in
+        .map { _id, mc, cand, _t, trall, _s, trsr, _d, trdr -> [ mc.pair, mc, cand, trall, trsr, trdr ] }
+        .join( ch_co_bed.map { meta, bed -> [ meta.pair, meta, bed ] }, remainder: true)
+        .map { _pair, mc, cand, trall, trsr, trdr, _cmeta, coal -> [ mc, cand, trall, trsr, trdr, coal ] }
+    def ch_cov_arg = ch_cov_joined.map { mc, cand, trall, trsr, trdr, coal ->
         def beds = [ trall, trsr, trdr ]
-        if (coal) beds << coal
+        if (coal) { beds << coal }
         [ mc, cand, beds, 'TR_all,TR_SR,TR_DR' + (coal ? ',CO_all' : '') ]
     }
     ECCSPLORER_COVERAGE_PROFILE (
@@ -216,9 +219,10 @@ workflow ECCSPLORER_SLIM_PIPELINE {
     ch_versions = ch_versions.mix(ECCSPLORER_COVERAGE_PROFILE.out.versions)
 
     // Normalization (RPM with real mapped bases + fold enrichment, region mode)
+    // samtools/stats emits [meta, file]; normalize expects plain file paths (`path(stats)`)
     def ch_stats = control
-        ? SAMTOOLS_STATS_TR.out.stats.mix(SAMTOOLS_STATS_CO.out.stats).collect()
-        : SAMTOOLS_STATS_TR.out.stats.collect()
+        ? SAMTOOLS_STATS_TR.out.stats.mix(SAMTOOLS_STATS_CO.out.stats).map { _m, f -> f }.collect()
+        : SAMTOOLS_STATS_TR.out.stats.map { _m, f -> f }.collect()
     ECCSPLORER_NORMALIZE (
         ECCSPLORER_COVERAGE_PROFILE.out.coverage,
         ch_stats

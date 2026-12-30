@@ -35,11 +35,15 @@ include { FLYE_REMAP_QC                 } from '../modules/local/flye_remap_qc/m
 include { CIRCLESEEKER_PIPELINE         } from '../subworkflows/local/circleseeker_pipeline/main'
 include { CIDERSEQ_PIPELINE             } from '../subworkflows/local/ciderseq_pipeline/main'
 include { REFERENCE_MODE                } from '../subworkflows/local/reference_mode/main'
+include { GDNA_ANALYSIS as GDNA_ANALYSIS_SR } from '../subworkflows/local/gdna_analysis/main'
+include { GDNA_ANALYSIS as GDNA_ANALYSIS_LR } from '../subworkflows/local/gdna_analysis/main'
 include { ECCDNA_MODE                   } from '../subworkflows/local/eccdna_mode/main'
 include { ECCSPLORER_PIPELINE            } from '../subworkflows/local/eccsplorer_pipeline/main'
 include { ECCSPLORER_SLIM_PIPELINE       } from '../subworkflows/local/eccsplorer_slim_pipeline/main'
 include { ECCSPLORER_CLU_SLIM            } from '../subworkflows/local/eccsplorer_clu_slim/main'
 include { ECCSPLORER_ALL_SLIM            } from '../subworkflows/local/eccsplorer_all_slim/main'
+include { ECCSPLORER_CLU_SLIM as ECCSPLORER_CLU_SLIM_ROLE } from '../subworkflows/local/eccsplorer_clu_slim/main'
+include { ECCSPLORER_ALL_SLIM as ECCSPLORER_ALL_SLIM_ROLE } from '../subworkflows/local/eccsplorer_all_slim/main'
 include { ECC_FINDER_SLIM_PIPELINE       } from '../subworkflows/local/ecc_finder_slim_pipeline/main'
 include { ECC_FINDER_ONT_SLIM            } from '../subworkflows/local/ecc_finder_ont_slim/main'
 
@@ -130,8 +134,13 @@ workflow CIRCDNA {
         mosek_license_dir = file(params.mosek_license_dir)
     }
     if (!params.aa_data_repo) { exit 1, "AmpliconArchitect Data Repository Missing! Please see https://github.com/jluebeck/AmpliconArchitect for more information and specify its absolute path using --aa_data_repo." }
-    if (params.reference_build != "hg19" & params.reference_build != "GRCh38" & params.reference_build != "GRCh37" & params.reference_build != "mm10"){
-        exit 1, "Reference Build not given! Please specify --reference_build 'mm10', 'hg19', 'GRCh38', or 'GRCh37'."
+    // 参考名白名单改为「AA_DATA_REPO 中存在同名目录」：
+    // 既兼容官方 hg19/GRCh37/GRCh38/mm10，也支持自定义植物参考（如 Amaranthus_palmeri_hap1 / _hap2）。
+    if (!params.reference_build) {
+        exit 1, "Reference Build not given! Please specify --reference_build (e.g. hg19, GRCh37, GRCh38, mm10, or a custom ref directory name under --aa_data_repo)."
+    }
+    if (!file(params.aa_data_repo + "/" + params.reference_build).exists()) {
+        exit 1, "Reference '${params.reference_build}' not found in --aa_data_repo (${params.aa_data_repo}). Please check the directory name."
     }
     if (!params.cnvkit_cnn) {
         ch_cnvkit_reference = file(params.aa_data_repo + "/" + params.reference_build + "/" + params.reference_build + "_cnvkit_filtered_ref.cnn", checkIfExists: true)
@@ -277,7 +286,7 @@ workflow CIRCDNA {
 
         if (use_legacy_mode) {
             BAM_PREPROCESSING (
-                ch_trimmed_reads,
+                ch_sr_ecc,
                 ch_bwa_index,
                 ch_fasta_meta,
                 true
@@ -297,7 +306,7 @@ workflow CIRCDNA {
         }
 
         // 短读 gdna → REFERENCE_MODE（BWA + mosdepth）
-        if ( ch_sr_gdna && !use_legacy_mode ) {
+        if ( ch_sr_gdna ) {
             REFERENCE_MODE (
                 ch_sr_gdna,
                 ch_bwa_index,
@@ -306,6 +315,18 @@ workflow CIRCDNA {
             )
             ch_versions = ch_versions.mix(REFERENCE_MODE.out.versions)
             ch_mosdepth_multiqc = ch_mosdepth_multiqc.mix(REFERENCE_MODE.out.mosdepth_summary.map { _meta, summary -> summary })
+
+            // 短读 gDNA 独立分析：Manta(SV) + CNVkit(CNV) + bcftools(SNV/Indel)
+            GDNA_ANALYSIS_SR (
+                REFERENCE_MODE.out.bam_sorted
+                    .join(REFERENCE_MODE.out.bam_sorted_bai, by: 0)
+                    .map { meta, bam, bai -> [ meta, bam, bai ] },
+                channel.empty(),
+                REFERENCE_MODE.out.fasta_fai,
+                REFERENCE_MODE.out.mosdepth_bed,
+                ch_versions
+            )
+            ch_versions = GDNA_ANALYSIS_SR.out.versions
         }
 
         // 短读 eccdna → ECCDNA_MODE（默认 Circle-Map）+ slim / blackbox / legacy identifier
@@ -339,26 +360,47 @@ workflow CIRCDNA {
                     def ch_eccdna_reads = ch_sr_ecc
                     def ch_gdna_reads = ch_sr_gdna
 
+                    // eccsplorer_control_from_eccdna：control 来自 datatype=eccdna 且 eccsplorer_role=control 的行（按 pair 配对）
+                    def ch_role_rows = params.eccsplorer_control_from_eccdna
+                        ? ch_eccdna_reads.filter { meta, _r -> meta.eccsplorer_role }
+                        : channel.empty()
+                    def ch_role_tr = ch_role_rows.filter { meta, _r -> meta.eccsplorer_role == 'treatment' }
+                    def ch_role_co = ch_role_rows.filter { meta, _r -> meta.eccsplorer_role == 'control' }
+
                     if (use_eccsplorer_all_slim) {
                         def taxon_val = params.eccsplorer_taxon ?: 'vir'
-                        ECCSPLORER_ALL_SLIM ( ch_eccdna_reads, ch_fasta_meta, ch_gdna_reads, taxon_val )
-                        ch_versions = ch_versions.mix(ECCSPLORER_ALL_SLIM.out.versions)
+                        if (params.eccsplorer_control_from_eccdna) {
+                            ECCSPLORER_ALL_SLIM_ROLE ( ch_role_tr, ch_fasta_meta, ch_role_co, taxon_val )
+                            ch_versions = ch_versions.mix(ECCSPLORER_ALL_SLIM_ROLE.out.versions)
+                        } else {
+                            ECCSPLORER_ALL_SLIM ( ch_eccdna_reads, ch_fasta_meta, ch_gdna_reads, taxon_val )
+                            ch_versions = ch_versions.mix(ECCSPLORER_ALL_SLIM.out.versions)
+                        }
                     }
                     if (use_eccsplorer_slim) {
                         ECCSPLORER_SLIM_PIPELINE ( ch_eccdna_reads, ch_fasta_meta, ch_gdna_reads )
                         ch_versions = ch_versions.mix(ECCSPLORER_SLIM_PIPELINE.out.versions)
                     }
                     if (use_eccsplorer_clu_slim) {
-                        // clu join 仅 illumina×circleseq×eccdna ⋈ illumina×wgs×gdna 且 pair 相同（§2）
-                        def ch_pair_treatment = ch_eccdna_reads.map { meta, reads -> [ meta.pair, meta, reads ] }
-                        def ch_pair_control  = ch_gdna_reads.map { meta, reads -> [ meta.pair, meta, reads ] }
-                        def ch_clu_paired = ch_pair_treatment.join(ch_pair_control, remainder: false)
-                            .map { _pair, e_meta, e_reads, _c_meta, _c_reads -> [ e_meta, e_reads[0], e_reads[1] ] }
-                        def ch_clu_control = ch_pair_treatment.join(ch_pair_control, remainder: false)
-                            .map { _pair, e_meta, _e_reads, _c_meta, c_reads -> [ e_meta, c_reads[0], c_reads[1] ] }
                         def taxon_val = params.eccsplorer_taxon ?: 'vir'
-                        ECCSPLORER_CLU_SLIM ( ch_clu_paired, ch_clu_control, taxon_val )
-                        ch_versions = ch_versions.mix(ECCSPLORER_CLU_SLIM.out.versions)
+                        if (params.eccsplorer_control_from_eccdna) {
+                            def ch_tr_key = ch_role_tr.map { meta, reads -> [ meta.pair, meta, reads ] }
+                            def ch_co_key = ch_role_co.map { meta, reads -> [ meta.pair, meta, reads ] }
+                            def ch_pair = ch_tr_key.join(ch_co_key, remainder: false)
+                            def ch_clu_paired = ch_pair.map { _pair, e_meta, e_reads, _c_meta, _c_reads -> [ e_meta, e_reads[0], e_reads[1] ] }
+                            def ch_clu_control = ch_pair.map { _pair, e_meta, _e_reads, _c_meta, c_reads -> [ e_meta, c_reads[0], c_reads[1] ] }
+                            ECCSPLORER_CLU_SLIM_ROLE ( ch_clu_paired, ch_clu_control, taxon_val )
+                            ch_versions = ch_versions.mix(ECCSPLORER_CLU_SLIM_ROLE.out.versions)
+                        } else {
+                            // clu join 仅 illumina×circleseq×eccdna ⋈ illumina×wgs×gdna 且 pair 相同（§2）
+                            def ch_pair_treatment = ch_eccdna_reads.map { meta, reads -> [ meta.pair, meta, reads ] }
+                            def ch_pair_control  = ch_gdna_reads.map { meta, reads -> [ meta.pair, meta, reads ] }
+                            def ch_pair = ch_pair_treatment.join(ch_pair_control, remainder: false)
+                            def ch_clu_paired = ch_pair.map { _pair, e_meta, e_reads, _c_meta, _c_reads -> [ e_meta, e_reads[0], e_reads[1] ] }
+                            def ch_clu_control = ch_pair.map { _pair, e_meta, _e_reads, _c_meta, c_reads -> [ e_meta, c_reads[0], c_reads[1] ] }
+                            ECCSPLORER_CLU_SLIM ( ch_clu_paired, ch_clu_control, taxon_val )
+                            ch_versions = ch_versions.mix(ECCSPLORER_CLU_SLIM.out.versions)
+                        }
                     }
                     if (use_ecc_finder_map_sr_slim || use_ecc_finder_asm_sr_slim) {
                         def use_legacy_any = (run_unicycler | run_circle_map_realign | run_circle_map_repeats | run_circle_finder | run_find_circ | run_ampliconarchitect | run_circexplorer2)
@@ -500,7 +542,7 @@ workflow CIRCDNA {
 
         if (run_unicycler && params.input_format == "FASTQ") {
             UNICYCLER_PIPELINE (
-                ch_trimmed_reads,
+                ch_trimmed_reads.filter { meta, _reads -> meta.datatype == 'eccdna' },
                 ch_fasta_meta
             )
             ch_versions = ch_versions.mix(UNICYCLER_PIPELINE.out)
@@ -527,6 +569,18 @@ workflow CIRCDNA {
             )
             ch_versions = ch_versions.mix(LONG_READ_REFERENCE.out.versions)
             ch_mosdepth_multiqc = ch_mosdepth_multiqc.mix(LONG_READ_REFERENCE.out.mosdepth_summary.map { _meta, summary -> summary })
+
+            // 长读 gDNA 独立分析：Sniffles(SV) + CNVpytor(CNV) + Clair3(SNV/Indel)
+            GDNA_ANALYSIS_LR (
+                channel.empty(),
+                LONG_READ_REFERENCE.out.bam_sorted
+                    .join(LONG_READ_REFERENCE.out.bam_sorted_bai, by: 0)
+                    .map { meta, bam, bai -> [ meta, bam, bai ] },
+                LONG_READ_REFERENCE.out.fasta_fai,
+                LONG_READ_REFERENCE.out.mosdepth_bed,
+                ch_versions
+            )
+            ch_versions = GDNA_ANALYSIS_LR.out.versions
         }
 
         if ( ch_lr_det ) {

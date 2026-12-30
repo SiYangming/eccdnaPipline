@@ -25,11 +25,12 @@ process ECCSPLORER_COVERAGE_PROFILE {
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     # v2: multi-alignment input (TR/CO × all/SR/DR)
-    alignments_list=\$(ls ${beds} | sed 's/^/./; s/\$/,/g' | tr -d '\n' | sed 's/,\$//')
+    # 注意：不能用 ls（会按字母排序导致 names 与文件错位，TR_all 与 CO_all 对调）
+    alignments_list=\$(for f in ${beds}; do printf './%s,' "\$f"; done | sed 's|,\$||')
     names_list="${names}"
-    if [ \$(echo "\$names_list" | tr ',' '\\n' | wc -l) -ne \$(echo "\$alignments_list" | tr ',' '\\n' | wc -l) ]; then
-        # fallback: derive names from file basenames
-        names_list=\$(ls ${beds} | sed 's/\\.bed\$//' | paste -sd, -)
+    if [ -z "\$names_list" ]; then
+        # fallback: derive names from file basenames (keep declared order)
+        names_list=\$(for f in ${beds}; do printf '%s,' "\$(basename "\$f" .bed)"; done | sed 's|,\$||')
     fi
 
     coverage_profile.py \\
@@ -44,10 +45,8 @@ process ECCSPLORER_COVERAGE_PROFILE {
     # move them to the process root so the module glob matches
     mv cov_${prefix}/*/*_coverage.tsv . 2>/dev/null || true
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        eccsplorer_slim: 1.0.0
-    END_VERSIONS
+    echo "'${task.process}':" > versions.yml
+    echo "    eccsplorer_slim: 1.0.0" >> versions.yml
     """
 
     stub:
@@ -56,9 +55,7 @@ process ECCSPLORER_COVERAGE_PROFILE {
     mkdir -p "${prefix}_coverage"
     touch "${prefix}_coverage.tsv"
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        eccsplorer_slim: 1.0.0
-    END_VERSIONS
+    echo "'${task.process}':" > versions.yml
+    echo "    eccsplorer_slim: 1.0.0" >> versions.yml
     """
 }
