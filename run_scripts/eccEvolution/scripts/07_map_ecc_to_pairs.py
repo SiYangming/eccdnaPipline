@@ -131,10 +131,20 @@ def map_direction(a: str, b: str, src: str, root: str, outdir: str,
     ecc_src = load_ecc_full(src_tsv)
     # 体量控制：Oryza 1780 万位点逐点映射不现实，按等步长确定性抽样（可复现），
     # 抽样步长会打印出来，报告里须标注。
+    # 2026-12-27 修复：按坐标抽样而不是按行号抽样，保证同坐标但不同 uid
+    # （普通合并位点 md5 uid 与 MulsegFullJunction segment_uid）始终同进同出，
+    # 避免同一坐标一条被抽中、另一条被判 NA。
     if max_src and len(ecc_src) > max_src:
-        step = int(np.ceil(len(ecc_src) / max_src))
-        ecc_src = ecc_src.iloc[::step].copy()
-        print(f"  [04] {src} 位点 {len(ecc_src) * step} 抽样 1/{step} -> {len(ecc_src)}")
+        n_all = len(ecc_src)
+        coord_key = (ecc_src["chrom"].astype(str) + "\t" +
+                     ecc_src["start"].astype(str) + "\t" +
+                     ecc_src["end"].astype(str))
+        uniq_coords = pd.unique(coord_key)
+        step = int(np.ceil(len(uniq_coords) / max_src))
+        keep_coords = set(uniq_coords[::step])
+        ecc_src = ecc_src[coord_key.isin(keep_coords)].copy()
+        print(f"  [04] {src} 位点 {n_all} (unique_coords={len(uniq_coords)}) "
+              f"抽样 1/{step} -> {len(ecc_src)} rows (coordinate-aware)")
     bed_dst = load_ecc_bed(dst_bed)
 
     src_by_chrom = {c: g.sort_values("start") for c, g in ecc_src.groupby("chrom")}
@@ -300,6 +310,27 @@ def main() -> int:
             print(f"[04] {k} 无位点表，跳过保守性汇总")
             continue
         ecc = load_ecc_full(tsv)
+        # 2026-12-27 修复：同一坐标但不同 uid（普通合并位点 vs MulsegFullJunction
+        # segment_uid）共享 mapped / support 结果，避免目标端重复坐标只命中其中一个
+        # 导致同坐标出现 conserved 与 species_specific/NA 不一致。
+        coord_uids: dict[tuple[str, int, int], list[str]] = defaultdict(list)
+        for chrom, start, end, uid in zip(ecc["chrom"], ecc["start"], ecc["end"], ecc["uid"]):
+            coord_uids[(str(chrom), int(start), int(end))].append(str(uid))
+        for uids in coord_uids.values():
+            if len(uids) < 2:
+                continue
+            merged_support: set[str] = set()
+            mapped_any = False
+            for u in uids:
+                merged_support.update(support.get((k, u), ()))
+                if u in mapped_uids.get(k, ()):
+                    mapped_any = True
+            if merged_support:
+                for u in uids:
+                    support[(k, u)].update(merged_support)
+            if mapped_any:
+                for u in uids:
+                    mapped_uids[k].add(u)
         recs = []
         for uid in ecc["uid"]:
             uid_s = str(uid)

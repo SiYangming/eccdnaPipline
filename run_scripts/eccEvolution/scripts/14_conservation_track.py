@@ -327,8 +327,8 @@ def main() -> int:
             src = track_arrays.get(tchrom)
             if src is None or len(src) == 0:
                 continue
-            length = _find_size(str(chrom), sizes, len(src))
-            length = max(length, len(src), int(sub["end"].max()) + 1)
+            chrom_len = _find_size(str(chrom), sizes, len(src))
+            length = max(chrom_len, len(src), int(sub["end"].max()) + 1)
             arr = np.full(length, np.nan, dtype=np.float32)
             n = min(length, len(src))
             arr[:n] = src[:n]
@@ -336,8 +336,8 @@ def main() -> int:
             tsub = track[track["Chr"] == tchrom]
             if tsub.empty:
                 continue
-            length = sizes.get(str(chrom), sizes.get(tchrom, int(tsub["Position"].max()) + 1))
-            length = max(length, int(sub["end"].max()) + 1)
+            chrom_len = sizes.get(str(chrom), sizes.get(tchrom, int(tsub["Position"].max()) + 1))
+            length = max(chrom_len, int(sub["end"].max()) + 1)
             arr = np.full(length, np.nan, dtype=np.float32)
             pos = tsub["Position"].to_numpy(np.int64)
             keep = (pos >= 0) & (pos < length)
@@ -350,22 +350,29 @@ def main() -> int:
         obs_parts.append(obs)
 
         # 同染色体、同长度随机背景（按观测区间有放回抽样长度）
+        # 2026-12-27 修复：仅从落在真实染色体范围内的观测位点抽样，
+        # 背景坐标限制在 chrom_len 内，避免少数越界 CircleMap 位点把
+        # 背景随机区间推到染色体末端之外。
         if args.background_n > 0:
-            n_bg = min(args.background_n, len(sub))
-            pick = rng.integers(0, len(sub), size=n_bg)
-            bg = sub.iloc[pick].reset_index(drop=True).copy()
-            lengths_bg = (bg["end"] - bg["start"]).to_numpy()
-            max_start = np.maximum(length - lengths_bg, 1)
-            bg["start"] = rng.integers(0, max_start)
-            bg["end"] = bg["start"] + lengths_bg
-            bg["uid"] = "BG"
-            bg["source_type"] = "background"
-            bg = pd.concat([bg, add_metrics(bg, cums, length, score_type)], axis=1)
-            bg_parts.append(bg)
+            valid = ((sub["start"] >= 0) & (sub["end"] <= chrom_len) &
+                     (sub["end"] > sub["start"]))
+            sub_bg = sub[valid]
+            if len(sub_bg) > 0:
+                n_bg = min(args.background_n, len(sub_bg))
+                pick = rng.integers(0, len(sub_bg), size=n_bg)
+                bg = sub_bg.iloc[pick].reset_index(drop=True).copy()
+                lengths_bg = (bg["end"] - bg["start"]).to_numpy()
+                max_start = np.maximum(chrom_len - lengths_bg, 1)
+                bg["start"] = rng.integers(0, max_start)
+                bg["end"] = bg["start"] + lengths_bg
+                bg["uid"] = "BG"
+                bg["source_type"] = "background"
+                bg = pd.concat([bg, add_metrics(bg, cums, length, score_type)], axis=1)
+                bg_parts.append(bg)
 
         # 总体覆盖情况
         overall.append({
-            "chrom": chrom, "n_loci": len(sub), "chrom_len": length,
+            "chrom": chrom, "n_loci": len(sub), "chrom_len": chrom_len,
             "n_scored_median": float(np.nanmedian(obs["n_scored"])),
             "covered_frac_median": float(np.nanmedian(obs["covered_frac"])),
             "mean_median": float(np.nanmedian(obs[metric_cols[0]])),

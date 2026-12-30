@@ -33,23 +33,14 @@ awk -F'\t' 'NR>1{print $2}' "${MAP}" | sort -u | while read -r sp; do
 done
 ls -1 "${ROOT}/in/refs" | wc -l | xargs printf '  refs 链接数: %s\n'
 
-echo "[00] 3/6 复制唯一区间 BED（eccAnnotation 旧归档）"
-rsync -a --info=stats1 "${ANNO_OLD}/work/beds/" "${ROOT}/in/ecc_loci/" \
-  --include='*.bed' --exclude='*' 2>&1 | tail -3
-
-echo "[00] 4/6 复制 annotated tsv（仅稳定物种）"
-for key in $(awk -F'\t' 'NR>1 && $8!="NA"{print $1"|"$8}' "${MAP}"); do
-  gkey="${key%%|*}"; f="${key##*|}"
-  if [[ "${PENDING_ANNO}" == *" ${gkey} "* ]]; then
-    echo "  skip ${gkey}（旧批次重写中，注释列暂 NA）"
-    continue
-  fi
-  rsync -a --info=stats1 "${ANNO_OLD}/out/${f}" "${ROOT}/in/ecc_anno/${f}" 2>&1 | tail -1
-done
-
-echo "[00] 5/6 生成 in/ecc_loci/{genome_key}.tsv"
-python3 "${SCRIPT_DIR}/01_join_ecc_annotation.py" \
+echo "[00] 3/6 从 eccAnnotation 新合并注释表生成 in/ecc_loci/{bed,tsv}"
+python3 "${SCRIPT_DIR}/00_stage_from_merged.py" \
   --root "${ROOT}" --map "${MAP}"
+
+echo "[00] 4/6 已跳过旧归档注释复制（新数据源：eccAnnotation/out/eccDNA_all_engines_dedup_annotated.tsv.gz + multiseg）"
+
+echo "[00] 5/6 校验 in/ecc_loci/{genome_key}.tsv"
+python3 "${SCRIPT_DIR}/01_join_ecc_annotation.py" --root "${ROOT}" --map "${MAP}" --check-only
 
 echo "[00] 6/6 生成 chrom sizes（按 genome_key，单倍型各自一份）"
 gen_sizes() {

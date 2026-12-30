@@ -64,8 +64,30 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="/home/siyangming/PlanteccDNADB/eccEvolution")
     ap.add_argument("--map", required=True)
+    ap.add_argument("--check-only", action="store_true")
     args = ap.parse_args()
     root = args.root
+    if args.check_only:
+        import os, sys
+        miss = []
+        with open(args.map) as fh:
+            h = fh.readline().rstrip("\n").split("\t")
+            for line in fh:
+                if not line.strip():
+                    continue
+                row = dict(zip(h, line.rstrip("\n").split("\t")))
+                gkey = row["genome_key"]
+                for suffix in (".bed", ".tsv"):
+                    p = os.path.join(root, "in", "ecc_loci", gkey + suffix)
+                    if not os.path.exists(p) or os.path.getsize(p) == 0:
+                        miss.append(p)
+                    else:
+                        n = sum(1 for _ in open(p))
+                        print(f"  [check] {gkey}{suffix}: {n:,} lines")
+        if miss:
+            print("[ERROR] missing staged loci:", miss, file=sys.stderr)
+            return 1
+        return 0
 
     with open(args.map) as fh:
         header = fh.readline().rstrip("\n").split("\t")

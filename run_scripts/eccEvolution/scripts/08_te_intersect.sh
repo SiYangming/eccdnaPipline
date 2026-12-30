@@ -96,8 +96,7 @@ while IFS=$'\t' read -r gkey sp fa anno ext hap grp ecc note; do
   if [[ -s "${sizes}" && ! -s "${out}/bg_hits.tsv.gz" ]]; then
     n=$(wc -l < "${small}")
     m=$(awk -v n="${n}" -v f="${BG_FRAC}" 'BEGIN{x=int(n*f); if(x<1)x=1; print x}')
-    shuf -n "${m}" "${small}" \
-      | bedtools shuffle -i - -g "${sizes}" -chrom -seed 42 2>/dev/null \
+    python3 "${SCRIPT_DIR}/09_shuffle_bg.py" --bed "${small}" --sizes "${sizes}" --frac "${BG_FRAC}" --seed 42 \
       | bedtools intersect -wa -wb -a - -b "${rm_bed}" 2>/dev/null \
       | best_per_locus | gzip > "${out}/bg_hits.tsv.gz"
     echo "    背景位数: $(wc -l < "${small}") -> $(zcat "${out}/bg_hits.tsv.gz" | wc -l) 命中"
