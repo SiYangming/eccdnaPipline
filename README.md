@@ -50,7 +50,12 @@ The pipeline is built using [Nextflow](https://www.nextflow.io) (DSL2) and runs 
 
 ## Functionality overview
 
-![eccdnaPipline workflow](docs/images/metro_map_light.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/metro_map_dark.png?v=bf05ee8">
+    <img alt="eccdnaPipline workflow" src="docs/images/metro_map_light.png?v=bf05ee8" width="100%">
+  </picture>
+</p>
 
 The flowchart is an [nf-metro](https://github.com/seqeralabs/nf-metro) metro map (the nf-core workflow schematic style): each software is one station, and coloured lines separate the four analysis routes — short-read eccDNA, long-read eccDNA, short-read gDNA variants and long-read gDNA variants. The editable source is [`assets/metro_map.mmd`](assets/metro_map.mmd); the vector output is [`docs/images/metro_map.svg`](docs/images/metro_map.svg), with light/dark PNGs at [`docs/images/metro_map_light.png`](docs/images/metro_map_light.png) and [`docs/images/metro_map_dark.png`](docs/images/metro_map_dark.png) (also declared via `manifest.diagram` in `nextflow.config`).
 
